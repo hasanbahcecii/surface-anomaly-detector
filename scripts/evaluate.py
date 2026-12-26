@@ -19,8 +19,6 @@ import json
 from pathlib import Path
 
 import numpy as np
-from sklearn.metrics import classification_report, confusion_matrix
-from ultralytics import YOLO
 
 POSITIVE = "cracked"
 
@@ -34,11 +32,11 @@ def load_split(split_dir: Path, names: dict[int, str]) -> tuple[list[str], np.nd
     return paths, np.array(y_true)
 
 
-def predict_probs(model: YOLO, paths: list[str], imgsz: int, batch: int) -> np.ndarray:
-    """Return an (N, num_classes) array of class probabilities."""
+def predict_probs(model, paths: list[str], imgsz: int, batch: int, device=None) -> np.ndarray:
+    """Return an (N, num_classes) array of class probabilities. device=None lets Ultralytics pick."""
     probs = []
     for i in range(0, len(paths), batch):
-        results = model.predict(paths[i:i + batch], imgsz=imgsz, verbose=False)
+        results = model.predict(paths[i:i + batch], imgsz=imgsz, device=device, verbose=False)
         probs += [r.probs.data.cpu().numpy() for r in results]
     return np.stack(probs)
 
@@ -60,6 +58,10 @@ def main() -> None:
     ap.add_argument("--threshold", type=float, help=f"P({POSITIVE}) cut-off; default argmax")
     ap.add_argument("--out", type=Path, help="optional JSON file for the metrics")
     args = ap.parse_args()
+
+    # Imported here so other scripts can reuse the helpers above without these deps.
+    from sklearn.metrics import classification_report, confusion_matrix
+    from ultralytics import YOLO
 
     model = YOLO(str(args.weights))
     names = model.names  # {idx: class_name}

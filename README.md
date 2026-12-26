@@ -17,7 +17,7 @@ Split: 70 / 15 / 15, stratified by surface × label, seed 42 (`data/processed/sp
 ## Training (Google Colab)
 
 All training runs on Colab — open [`notebooks/01_train_baseline_colab.ipynb`](notebooks/01_train_baseline_colab.ipynb)
-(baseline) or [`notebooks/02_improve_recall_colab.ipynb`](notebooks/02_improve_recall_colab.ipynb) (v2: 256px + cracked oversampling),
+(baseline) or [`notebooks/02_improve_recall_colab.ipynb`](notebooks/02_improve_recall_colab.ipynb) (v2: 256px + cracked oversampling); export and latency benchmark: [`notebooks/03_export_benchmark_colab.ipynb`](notebooks/03_export_benchmark_colab.ipynb),
 set the runtime to T4 GPU, add `KAGGLE_USERNAME` / `KAGGLE_KEY` as Colab secrets, and run all cells.
 
 ## Repo layout
@@ -27,6 +27,8 @@ scripts/prepare_data.py   SDNET2018 -> YOLO-cls train/val/test folders
 scripts/evaluate.py       per-class precision / recall / F1 on a split (optional --threshold)
 scripts/tune_threshold.py pick the cracked-class threshold on val, report on test
 scripts/show_errors.py    image grids of the worst missed cracks / false alarms
+scripts/export.py         checkpoint -> ONNX (FP32) / TensorRT engine (FP16)
+scripts/benchmark.py      latency + accuracy per backend (PyTorch, ONNX Runtime, TensorRT)
 notebooks/                Colab notebooks
 data/                     (gitignored) raw + processed data
 ```

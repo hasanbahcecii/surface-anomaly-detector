@@ -15,10 +15,10 @@
 - [ ] Optional later: yolo11n-cls side run; fix surface inference for the patches tagged `unknown`
 
 ## v0.2 — Model Optimization
-- [ ] ONNX export
-- [ ] TensorRT FP16 conversion
-- [ ] Inference on Jetson TX2 (fallback: Colab GPU / laptop CPU benchmark)
-- [ ] Latency table: PyTorch vs ONNX vs TRT
+- [ ] ONNX export — `scripts/export.py`, notebook 03 (written, not run yet)
+- [ ] TensorRT FP16 conversion — same script, built on the Colab T4
+- [ ] Inference benchmark — no Jetson TX2 available: Colab T4 GPU + Colab CPU (`scripts/benchmark.py`)
+- [ ] Latency table: PyTorch vs ONNX vs TRT, with accuracy parity on the test split
 
 ## v0.3 — Inference Pipeline
 - [ ] CLI: `python detect.py --input image/video`
