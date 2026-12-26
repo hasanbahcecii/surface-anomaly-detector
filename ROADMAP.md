@@ -10,8 +10,9 @@
 - [x] Tune decision threshold — `scripts/tune_threshold.py`; recall 0.90 costs ~9× false alarms (see README)
 - [x] 256px input + cracked oversampling ×2 (notebook 02) — rejected: F1 0.803 vs 0.814, 1,055 vs 869 false alarms
       at 90% recall; it shifts the operating point but does not rank cracks better (see README)
-- [ ] Inspect missed cracks for label noise (`scripts/show_errors.py` grids), then decide: document noise and move
-      to v0.2, or try a bigger backbone (yolov8s-cls / yolo11n-cls)
+- [x] Inspect errors for label noise: most confident misses show no crack and many confident false alarms show
+      one (README "Label noise caps the score"). Model work stops; baseline goes to v0.2
+- [ ] Optional later: yolo11n-cls side run; fix surface inference for the patches tagged `unknown`
 
 ## v0.2 — Model Optimization
 - [ ] ONNX export

@@ -75,3 +75,20 @@ ratio 0.15 → 0.26); optimizer, seed and epochs unchanged. Same test split:
 Oversampling only moved the default operating point (+25 cracks found, +68 false alarms at argmax); it did not make
 the model rank cracks better: F1 is lower at every threshold and 90% recall costs more false alarms. The baseline
 stays the default model.
+
+### Label noise caps the score
+
+The test errors the model is most sure about (`scripts/show_errors.py`, v2 run) are mostly labelling problems, not
+model misses:
+
+- **Missed cracks** (labelled cracked, P(cracked) < 0.03): most show no visible crack, only plain texture, pores,
+  holes or spalling. A few have faint hairlines.
+- **False alarms** (labelled uncracked, P(cracked) > 0.92): many show an obvious crack.
+
+| Missed cracks (lowest P) | False alarms (highest P) |
+|---|---|
+| ![missed](docs/v2_missed_cracks.png) | ![false alarms](docs/v2_false_alarms.png) |
+
+So part of the remaining error is label noise in SDNET2018 and F1 around 0.81 is close to what this data lets us
+measure. A bigger backbone would mostly learn the same noise, so model work stops here and the baseline goes on to
+v0.2.
