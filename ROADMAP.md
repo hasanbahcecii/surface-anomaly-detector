@@ -8,8 +8,10 @@
       (SDNET2018 has no boxes, so mAP@0.5 is not measurable; F1 replaces it)
 - [x] First commit: data prep script + notebook
 - [x] Tune decision threshold — `scripts/tune_threshold.py`; recall 0.90 costs ~9× false alarms (see README)
-- [ ] Improve crack recall in the model (notebook 02 runs the first two): native 256px input (currently downscaled to 224), class-weighted loss
-      or oversampling cracked patches, try yolov8s-cls; inspect missed cracks for label noise
+- [x] 256px input + cracked oversampling ×2 (notebook 02) — rejected: F1 0.803 vs 0.814, 1,055 vs 869 false alarms
+      at 90% recall; it shifts the operating point but does not rank cracks better (see README)
+- [ ] Inspect missed cracks for label noise (`scripts/show_errors.py` grids), then decide: document noise and move
+      to v0.2, or try a bigger backbone (yolov8s-cls / yolo11n-cls)
 
 ## v0.2 — Model Optimization
 - [ ] ONNX export

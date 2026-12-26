@@ -61,3 +61,17 @@ Val and test agree closely, so the chosen points generalize.
 Takeaway: a threshold alone can't buy recall cheaply. Reaching 90% recall cuts missed cracks from 331 to 130 but
 raises false alarms ~9× (99 → 869), because a quarter of the cracked patches get very low scores. Recall has to come
 from the model itself (see roadmap), not the threshold.
+
+### Experiment: 256px input + cracked oversampling (rejected)
+
+Notebook 02 retrained the same model at its native 256px with cracked train patches duplicated ×2 (train crack
+ratio 0.15 → 0.26); optimizer, seed and epochs unchanged. Same test split:
+
+| Run | Argmax P | Argmax R | Argmax F1 | F1-opt F1 | Missed @ R≈0.90 | False alarms @ R≈0.90 |
+|---|---|---|---|---|---|---|
+| Baseline (224px) | 0.905 | 0.740 | **0.814** | **0.815** | 130 | **869** |
+| v2 (256px, oversample ×2) | 0.852 | 0.759 | 0.803 | 0.804 | 128 | 1,055 |
+
+Oversampling only moved the default operating point (+25 cracks found, +68 false alarms at argmax); it did not make
+the model rank cracks better: F1 is lower at every threshold and 90% recall costs more false alarms. The baseline
+stays the default model.
