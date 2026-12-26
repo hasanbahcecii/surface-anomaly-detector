@@ -1,4 +1,4 @@
-ultralytics>=8.3.0
+ultralytics==8.4.210  # pinned: newer versions change the auto optimizer (AdamW -> MuSGD)
 kaggle>=1.6.0
 scikit-learn>=1.4
 pandas>=2.0
