@@ -221,3 +221,19 @@ from farther away 6.6%, wall 15.0%, pavement 1.8%, CC0 texture 72.0%. The sensit
 flags 40–91%. The upscaled 12 MP version of the close-up flags 38.4% vs 55.1% at native size: the output depends
 on scale, as expected. Whether the flagged areas are the cracks is judged from the overlays and, for numbers, from
 hand-marked cracks (ROADMAP).
+
+**Overlays, by eye** (embedded in the saved notebook 07; not yet scored against hand marks):
+- *Bridge pier, close-up:* the band with many vertical cracks is flagged almost entirely, as it should be. Some
+  tiles on the smooth band above, which has formwork lines but no visible cracks, are flagged too (probable false
+  alarms), plus one weak region (0.53) at the top edge.
+- *Same pier, farther away:* the same cracks are now thin; only two small clusters in the middle are flagged and
+  most cracks on the left are missed. Consistent with the scale limitation: try `--scale` > 1.
+- *Wall:* the single fine crack is followed tile by tile across the photo, with little else flagged. Best case.
+- *Pavement:* only a short middle part of the long crack is flagged. Near the camera the crack is wide and full
+  of gravel (unlike SDNET's cracks); far away it is a few pixels wide. With perspective, no single scale fits.
+- *CC0 texture:* the crack network is flagged widely, including some crack-free plates between cracks; the
+  128 px tile grid is coarse for a dense network.
+
+So the pipeline localises cracks when the photo's scale is close to SDNET's (close-up pier, wall) and degrades
+predictably with distance and perspective. Next: a `--scale` sweep on photos 2 and 4, then hand-marked tile
+labels for numbers.
