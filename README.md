@@ -131,6 +131,7 @@ image loading and preprocessing. Accuracy is re-measured on the full test split 
 
 ```
 scripts/prepare_data.py    SDNET2018 -> train/val/test folders (+ split_manifest.csv)
+scripts/check_split.py     surface tags + source-photo overlap between splits (CPU)
 scripts/evaluate.py        per-class precision / recall / F1 on a split (optional --threshold)
 scripts/tune_threshold.py  pick the cracked-class threshold on val, report on test
 scripts/show_errors.py     image grids of the most confident missed cracks / false alarms
