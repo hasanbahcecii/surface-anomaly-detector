@@ -10,7 +10,8 @@ outputs live on Google Drive under `MyDrive/surface-anomaly-detector/runs/<name>
 | 2 | 2026-11-11 | threshold sweep | threshold only | 0.815 (t=0.465) | 0.894 / 0.748 | — | argmax kept |
 | 3 | 2026-12-26 | `v2_256_os2` | 256px + cracked ×2 in train | 0.803 | 0.852 / 0.759 | 1,055 | rejected |
 | 4 | 2026-12-27 | export + benchmark | ONNX FP32, TensorRT FP16 | 0.8172 / 0.8167 | — | — | adopted for v0.3 |
-| 5 | 2026-12-27 | `yolo11n_224` | yolo11n-cls backbone | running | | | |
+| 5 | 2026-12-27 | `yolo11n_224` | yolo11n-cls backbone | 0.809 | 0.884 / 0.747 | 1,040 | rejected |
+| 5b | 2026-12-27 | `baseline` re-scored | same weights, today's Colab | 0.817 | 0.901 / 0.747 | 1,033 | — |
 
 ## 1. Baseline — `baseline` (notebook 01)
 
@@ -61,9 +62,34 @@ ONNX Runtime 1.30, TensorRT 11.5.
 
 Open point: the baseline scores 0.8172 here against 0.8139 in November with the same weights and split.
 Ultralytics and torch versions match; Python went from 3.13.16 to 3.13.18, and image-library versions were not
-logged, so the cause is unknown. Run 5 re-scores the baseline in today's environment to show whether 0.8172 is
-stable. From v0.2.1 on, every run saves `pip freeze` next to its metrics.
+logged, so the cause is unknown. Run 5 re-scored the baseline in a second session the same day and got 0.8172
+again, so the November value is the outlier (see run 5b). From v0.2.1 on, every run saves `pip freeze` next to its metrics.
 
 ## 5. YOLO11n backbone — `yolo11n_224` (notebook 04)
 
-Same recipe as run 1 with `yolo11n-cls.pt` (1.53M params). Started 2026-12-27; results pending.
+Same recipe as run 1 with `yolo11n-cls.pt` (1.53M params, 6% more than yolov8n-cls), AdamW set explicitly,
+no oversampling. 30 epochs in 2.10 h, best epoch 28, val top-1 0.946 (baseline 0.947). The baseline was
+re-scored in the same session (`runs/yolo11n_224/baseline_same_session/`).
+
+| Model | val F1 argmax | val F1 best | test P | test R | test F1 | Missed | False alarms | @90% recall: thr / P / false alarms |
+|---|---|---|---|---|---|---|---|---|
+| baseline (Nov session) | — | — | 0.905 | 0.740 | 0.814 | 331 | 99 | 0.095 / 0.568 / 869 |
+| baseline (today) | 0.810 | 0.814 (t 0.355) | 0.901 | 0.747 | 0.817 | 321 | 104 | 0.085 / 0.525 / 1,033 |
+| yolo11n_224 | 0.806 | 0.807 (t 0.480) | 0.884 | 0.747 | 0.809 | 322 | 125 | 0.095 / 0.523 / 1,040 |
+
+- **Adoption rule** (ROADMAP): val F1 ≥ baseline + 0.01. yolo11n is 0.004 *below* at argmax and 0.007 below at
+  each model's F1-optimal threshold. **Rejected**; latency was not measured because the accuracy gate failed.
+- Same recall, 21 more false alarms on test, and a slightly larger model. Consistent with D7: a newer backbone
+  does not get past the same labels.
+
+### 5b. The baseline score depends on the session
+
+Same weights, same code, same commands, same seeded split (`prepare_data.py` sorts files before a seeded shuffle):
+
+- Test F1 0.8139 (November) vs 0.8172 (both 2026-12-27 sessions). 10 fewer misses, 5 more false alarms.
+- The high-recall point moved more: the val-tuned threshold went 0.095 → 0.085, and false alarms at ~90% test
+  recall went 869 → 1,033. Probabilities near the decision boundary shifted, not just rounding.
+- Likely cause: a change in the Colab image (image decoding / resizing libraries), which was not logged in
+  November. Not verifiable now. Two consequences: (1) every run logs `pip freeze` from v0.2.1; (2) a threshold
+  is tied to the environment it was tuned in, so the v0.3 release ships the threshold together with the
+  environment it was tuned in and compares models only within one session.

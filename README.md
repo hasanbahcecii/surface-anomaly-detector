@@ -20,8 +20,8 @@ inference, and (next) run as a sliding window over large surface photos to show 
   classifier and the target is cracked-class F1 instead of mAP. Tiling will provide localization (v0.3).
 - **Imbalanced.** Only 15% of patches are cracked; a model that never says "cracked" is 85% accurate. Accuracy is
   reported, but cracked-class F1 is the headline.
-- **Noisy labels.** Many of the model's most confident mistakes are labelling errors (see below). This caps the
-  score any model can reach on this data.
+- **Noisy labels.** Many of the model's most confident mistakes look like labelling errors (see below). This likely
+  caps the score any model can reach on this data: a newer backbone (YOLO11n) did not beat the baseline.
 
 ## Quick start
 
@@ -114,8 +114,9 @@ image loading and preprocessing. Accuracy is re-measured on the full test split 
 - With TensorRT, image loading and preprocessing take ~2.5 of the 3.2 ms. The v0.3 pipeline will batch tiles to
   reduce this.
 - Here the baseline scores F1 0.8172; in the November run it scored 0.8139, with the same weights and split.
-  Ultralytics and torch versions match, but other library versions were not logged, so the cause is unknown.
-  Notebook 04 re-scores the baseline in today's environment, and later runs log `pip freeze`.
+  A second session on the same day gave 0.8172 again, so the shift comes from the Colab environment (likely
+  image libraries, not logged in November). Later runs log `pip freeze`
+  ([experiment 5b](docs/EXPERIMENTS.md#5b-the-baseline-score-depends-on-the-session)).
 
 ## Limitations
 

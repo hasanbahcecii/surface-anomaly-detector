@@ -10,7 +10,7 @@ from tiling in v0.3. *Revisit if* a dataset with boxes or masks is added.
 
 ### D2 — YOLOv8-nano (2026-11-10)
 The roadmap specified it. It is small (1.44M params), exports cleanly to ONNX/TensorRT through Ultralytics, and
-trains in ~2 h on a free T4. *Revisit with* the yolo11n-cls side run (experiment 5).
+trains in ~2 h on a free T4. Checked against yolo11n-cls in experiment 5 (D10).
 
 ### D3 — Train only on Colab (2026-11-10)
 Project owner's constraint: no local GPU. Every training, export and GPU benchmark runs in a notebook; local
@@ -44,6 +44,15 @@ built with.
 ### D9 — Check for source-photo leakage before v0.3 (2026-12-27)
 Patch names suggest several patches per source photo, and the split is random per patch. Before building on the
 current numbers, check the overlap and, if there is any, re-split by photo (ROADMAP v0.2.1).
+
+### D10 — Keep yolov8n-cls; reject yolo11n-cls (2026-12-27)
+Val F1 0.806 vs 0.810 for the baseline in the same session, below the +0.01 adoption bar (experiment 5), with
+6% more parameters. D2 stands.
+
+### D11 — Compare models only within one session (2026-12-27)
+The same baseline weights scored F1 0.8139 in November and 0.8172 in December, and the val-tuned high-recall
+threshold moved from 0.095 to 0.085 (experiment 5b). Model comparisons re-score the reference model in the same
+session, and every run logs `pip freeze`.
 
 ## Advisor log
 

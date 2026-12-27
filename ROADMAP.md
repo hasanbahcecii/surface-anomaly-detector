@@ -45,9 +45,9 @@ Order matters: renaming a surface group changes the seeded split, so fix the sur
 - [ ] **Log the environment**: every run saves `pip freeze` next to its metrics
 - [ ] Retrain the baseline overnight on Colab, re-run `tune_threshold.py` and `benchmark.py` (accuracy part)
 - [ ] README reports both splits; the per-photo split becomes the headline
-- [ ] yolo11n-cls side run (notebook 04, running). **Adoption rule**, decided on val, not test: val F1 at least
-      0.01 above the baseline's, and batch-1 latency from `benchmark.py` within 20% on T4 and CPU. Otherwise
-      it is logged as tried and the baseline stays
+- [x] yolo11n-cls side run (notebook 04). **Adoption rule**, decided on val, not test: val F1 at least
+      0.01 above the baseline's, and batch-1 latency from `benchmark.py` within 20% on T4 and CPU. Result: val F1
+      0.806 vs 0.810, rejected; the baseline stays (experiment 5, D10)
 
 Done when: no (surface, photo ID) key is in two splits (asserted by the script), no patch is `unknown`, and the
 README headline F1 comes from that split.
