@@ -16,6 +16,7 @@ outputs live on Google Drive under `MyDrive/surface-anomaly-detector/runs/<name>
 | 7 | 2026-12-27 | `baseline_grouped` | per-photo split (notebook 05) | **0.835** (val 0.803) | 0.906 / 0.775 | 1,318 | new headline |
 | 8 | 2026-12-27 | bootstrap over photos | none (notebook 06) | 0.835 [0.804, 0.870] | — | — | ±0.03 noise |
 | 9 | 2026-12-27 | `detect.py` on demo photos | per-photo model, every backend (notebook 07) | — | — | — | preprocessing-bound |
+| 10 | 2026-12-27 | batched preprocessing | `--preprocess fast` (notebook 07 rerun) | — | — | — | 12 MP: 1.9 → 1.3 s on T4 |
 
 ## 1. Baseline — `baseline` (notebook 01)
 
@@ -237,3 +238,40 @@ hand-marked cracks (ROADMAP).
 So the pipeline localises cracks when the photo's scale is close to SDNET's (close-up pier, wall) and degrades
 predictably with distance and perspective. Next: a `--scale` sweep on photos 2 and 4, then hand-marked tile
 labels for numbers.
+
+## 10. Batched preprocessing (`--preprocess fast`, notebook 07 rerun)
+
+The fast path resizes each batch of 64 tiles at once (torchvision uint8 bilinear + antialias on the CPU, which
+matches PIL's BILINEAR within 2 grey levels) and calls the Ultralytics backend directly. The reference is
+PyTorch on the T4 with Ultralytics' own per-tile preprocessing (`pt_gpu_ref`). Same session, same exports as
+experiment 9 (rebuilt).
+
+**Agreement with the reference (5 demo photos, 870 tiles):**
+
+| Backend (fast path) | Max tile-score difference | Flagged-tile differences |
+|---|---|---|
+| PyTorch T4 / ONNX CUDA / PyTorch CPU / ONNX CPU | 0.0078 | 0 |
+| TensorRT FP16 | 0.0265 | 1 (wall: 25 vs 24) |
+
+The preprocessing change costs at most 0.008 (within the 0.01 target); TensorRT FP16's gap is unchanged from
+experiment 9, so it comes from FP16, not from preprocessing.
+
+**12 MP photo (713 tiles):**
+
+| Backend | Model s (incl. preprocessing) | Total s | Tiles/s | Exp. 9 total s |
+|---|---|---|---|---|
+| PyTorch T4, reference path | 1.28 | 1.91 | 556 | 1.80 |
+| PyTorch T4, fast | 0.74 | **1.28** | 958 | — |
+| ONNX Runtime CUDA, fast | 1.22 | 1.75 | 585 | 2.18 |
+| TensorRT FP16, fast | **0.67** | 1.39 | **1,071** | 2.14 |
+| PyTorch CPU, fast | 6.77 | 7.32 | 105 | 8.90 |
+| ONNX Runtime CPU, fast | 5.21 | **5.78** | 137 | 6.44 |
+
+Reading:
+- On the 12 MP photo the fast path halves the model step on GPU (PyTorch 1.28 → 0.74 s, TensorRT 1.50 → 0.67 s)
+  and saves 10–18% on CPU. TensorRT is now the fastest network step, as expected from v0.2.
+- On the 2000 px demo photos (150–225 tiles, 3–4 batches) per-photo times are noisy and show no clear gain.
+- What is left on GPU is mostly outside the network: the CPU resize of 713 tiles on 2 vCPUs, and ~0.6 s of
+  tiling (copying 713 padded tiles), stitching and region finding. Resizing the whole image once by 224/256 and
+  tiling at 224/112 would remove the per-tile resize, but changes the resampling and needs its own agreement
+  check. Not needed for v0.3: a 12 MP photo now takes 1.3 s on a T4 and 5.8 s on 2 CPU cores.

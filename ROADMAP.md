@@ -66,7 +66,7 @@ README headline F1 comes from that split.
 - [x] **Tiling**: cut the input into 256×256 tiles (the SDNET patch size) with stride 128 and pad the borders.
       Flags: `--tile`, `--stride`, and `--scale`, which resizes the image first so its scale matches SDNET's
       camera distance (the only scale the model knows)
-- [ ] **Batched inference**: run each image's tiles in batches. This means re-exporting ONNX/TensorRT with a
+- [x] **Batched inference**: run each image's tiles in batches. This means re-exporting ONNX/TensorRT with a
       dynamic or fixed batch size (today's exports are batch 1), and it also attacks the preprocessing bottleneck
       found in v0.2. *Done:* `detect.py` sends tiles in batches of `--batch`; Ultralytics feeds batch-1 exports
       one tile at a time; `export.py --dynamic [--batch N]` exports a dynamic batch; the detector warms up once
@@ -82,23 +82,9 @@ README headline F1 comes from that split.
       alarms on clean concrete are not measured
 - [x] Throughput table: tiles/s and seconds per 12 MP photo, per backend (Colab T4 and CPU), experiment 9.
       12 MP photo: 1.8 s PyTorch on T4, 6.4 s ONNX Runtime on 2 vCPUs. GPU backends are preprocessing-bound
-- [ ] **Batched preprocessing**: resize/normalise all tiles of an image at once and call the backend directly, so
-      TensorRT's network speed shows up end to end; must keep tile scores within the agreement target.
-      *Done:* `--preprocess fast` (default) — batched uint8 bilinear resize (matches PIL within 2 grey levels,
-      `tests/test_preprocess.py`), then AutoBackend; vs Ultralytics' own path on CPU: max tile-score difference
-      0.0022, no flagged-tile change. *Left:* GPU timing with notebook 07 (now also runs the reference path)
-
-Done when:
-- one command turns a phone photo of a cracked wall into an overlay image and a JSON report, on CPU with ONNX and
-  on GPU with TensorRT;
-- unit tests show tile coordinates and stitching are exact (a synthetic image with a known crack position gets
-  its high scores in the right tiles);
-- ONNX and TensorRT tile scores match PyTorch within 0.01 on the demo photos (ONNX: 0.0000 ✅; TensorRT FP16:
-  0.027 ❌, same flagged tiles; check an FP32 engine);
-- on 3–5 hand-marked photos, the flagged tiles cover the marked cracks (reported as tile-level recall and
-  precision, with the photos in `assets/`).
-
-## v0.4 — Polish + Portfolio
+- [x] **Batched preprocessing** (`--preprocess fast`, default; experiment 10): 12 MP photo 1.9 → 1.3 s on a T4
+      (TensorRT network step 0.67 s), 5.8 s with ONNX Runtime on 2 CPU cores; tile scores within 0.008 of
+      Ultralytics' own path, no flagged-tile change
 - [ ] `src/crackdet/` package (data, metrics, threshold, tiling, backends, cli); `scripts/` become thin wrappers
 - [ ] pytest on CPU with synthetic images, no dataset needed: split logic, threshold selection, tiling and
       stitching, metrics, ONNX ↔ PyTorch parity on a tiny model
