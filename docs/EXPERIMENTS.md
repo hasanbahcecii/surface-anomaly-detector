@@ -17,6 +17,7 @@ outputs live on Google Drive under `MyDrive/surface-anomaly-detector/runs/<name>
 | 8 | 2026-12-27 | bootstrap over photos | none (notebook 06) | 0.835 [0.804, 0.870] | — | — | ±0.03 noise |
 | 9 | 2026-12-27 | `detect.py` on demo photos | per-photo model, every backend (notebook 07) | — | — | — | preprocessing-bound |
 | 10 | 2026-12-27 | batched preprocessing | `--preprocess fast` (notebook 07 rerun) | — | — | — | 12 MP: 1.9 → 1.3 s on T4 |
+| 11 | 2026-12-27 | hand-marked crack cells | 5 demo photos, `--scale` 0.5–3 (notebook 08) | — | — | — | cells, scale 1: P 0.70 R 0.79 F1 0.74 |
 
 ## 1. Baseline — `baseline` (notebook 01)
 
@@ -275,3 +276,49 @@ Reading:
   tiling (copying 713 padded tiles), stitching and region finding. Resizing the whole image once by 224/256 and
   tiling at 224/112 would remove the per-tile resize, but changes the resampling and needs its own agreement
   check. Not needed for v0.3: a 12 MP photo now takes 1.3 s on a T4 and 5.8 s on 2 CPU cores.
+
+## 11. Hand-marked crack cells and a `--scale` sweep (notebook 08)
+
+The repository owner marked, on each of the 5 demo photos, every 128 px cell a visible crack passes through
+(`tools/label_cells.html`, without looking at model output; 299 of 1,008 cells cracked; `assets/labels/`).
+`scripts/eval_cells.py` averages the per-photo model's heatmap (`runs/baseline_grouped`, PyTorch on a T4) over
+each cell and compares it with the marks. AP is threshold-free; "pooled" sums all cells.
+
+**Threshold 0.5 (default profile):**
+
+| Scale | Pooled P | Pooled R | Pooled F1 | Pooled AP | bridge close F1 | bridge wide F1 | wall F1 | pavement F1 | texture F1 |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.5 | 0.478 | 0.729 | 0.577 | 0.506 | 0.505 | – (R 0) | 0.400 | 0.533 | 0.707 |
+| 0.75 | 0.601 | 0.823 | 0.695 | 0.722 | 0.667 | 0.320 | 0.630 | 0.348 | 0.789 |
+| **1** | 0.701 | 0.786 | **0.741** | 0.819 | 0.747 | 0.511 | 0.756 | 0.300 | 0.794 |
+| 1.5 | 0.804 | 0.729 | **0.765** | 0.844 | 0.769 | 0.655 | **0.857** | – (R 0) | 0.816 |
+| 2 | 0.888 | 0.635 | 0.741 | **0.872** | **0.829** | **0.724** | 0.600 | – (R 0) | 0.758 |
+| 3 | 0.740 | 0.495 | 0.593 | 0.748 | 0.797 | 0.700 | 0.258 | 0.148 | 0.595 |
+
+Best AP per photo: bridge close 0.932 at scale 3 (0.809 at 1), bridge wide 0.869 at 2 (0.846), wall 0.981 at 1,
+pavement 0.686 at 0.5 (0.427), texture 0.977 at 3 (0.876).
+
+**Sensitive threshold (0.07):** pooled recall 0.99–1.00 at every scale, precision 0.38–0.45 (F1 0.55–0.62).
+It finds nearly every marked cell and flags about twice as many, as on the SDNET test split (R 0.93, P 0.45).
+
+Reading:
+- **At the default scale the pipeline does what v0.3 asked:** flagged cells cover 79% of the marked crack cells
+  and 70% of the flagged cells are marked (pooled F1 0.741, AP 0.819). The wall's single crack is found entirely
+  (R 1.00, AP 0.981); the far bridge (R 0.34) and the pavement (R 0.18) are the weak cases.
+- **Cell precision has a ceiling at scale 1:** a 256 px tile spans 2 × 2 cells, so the cells next to a crack get
+  part of its score. The wall shows it: every crack cell found, precision 0.61, because the neighbours light up.
+- **Scale > 1 does two things.** It makes thin cracks wider (the far bridge's recall rises 0.34 → 0.60 at scale
+  2), and it makes the heatmap finer, since a tile then covers 256/scale original pixels. Finer heatmaps rank
+  cells better (AP rises on 3 of 5 photos up to scale 2–3; overlays at scale 3 follow single cracks), but the
+  cell *mean* thins out, so at a fixed 0.5 threshold recall falls (texture 0.87 → 0.42 at scale 3). Part of that
+  fall is the mean-per-cell scoring, not the model; a max-per-cell variant was not run.
+- **Too much upscaling invents cracks:** the wall at scale 3 (AP 0.20) and the pavement at 1.5–3 — magnified
+  plaster grain and aggregate look like cracks to a 256 px patch classifier.
+- **The pavement has no good scale** (best F1 0.53 at 0.5): perspective makes its crack a few pixels wide far
+  away and a gravel-filled gap near the camera, unlike SDNET's patches. At 0.5 the middle is found; neither end.
+- **No single scale wins everywhere.** Scale 1.5 has the best pooled F1 (0.765 vs 0.741) and 2 the best pooled
+  AP (0.872 vs 0.819), but both lose the pavement entirely and 2 halves the wall's recall. With 5 photos and one
+  labeller, these differences are suggestive, not established. Decision D14: keep scale 1 as the default.
+
+Caveats: 5 photos and one labeller; cells of a photo are not independent; pooled AP mixes photos whose score
+scales differ; the photos were chosen because they show cracks, so false alarms on clean concrete are not tested.

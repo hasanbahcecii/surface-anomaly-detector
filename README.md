@@ -56,7 +56,8 @@ The photo is covered by 256 px tiles every 128 px; each tile is classified and t
 heatmap. Output in `outputs/`: `<name>_overlay.jpg` (flagged area coloured yellow to red, boxes around regions)
 and `<name>.json` (regions, flagged area, backend, timings; `--save-tiles` adds every tile's score). Videos:
 every `--every`-th frame is analysed and an annotated MP4 is written. `--scale` resizes the photo first, because
-the model only knows SDNET's patch scale. Tiles are preprocessed in batches (`--preprocess fast`, default);
+the model only knows SDNET's patch scale (try 1.5–2 for distant shots of thin cracks, 0.5 for close-ups of
+wide ones; [experiment 11](docs/EXPERIMENTS.md#11-hand-marked-crack-cells-and-a---scale-sweep-notebook-08)). Tiles are preprocessed in batches (`--preprocess fast`, default);
 `--preprocess ultralytics` uses Ultralytics' per-tile path as a reference. Tests: `python -m pytest tests`.
 
 Step-by-step instructions, Drive layout and troubleshooting: [docs/REPRODUCE.md](docs/REPRODUCE.md).
@@ -169,7 +170,11 @@ random-split weights; latency does not depend on the split, and v0.3 re-exports 
   ([experiments 6–7](docs/EXPERIMENTS.md#6-source-photo-leakage-check-scriptscheck_splitpy)).
 - **No per-surface results yet.** The per-photo split tags decks, pavements and walls correctly; F1 per surface
   is on the roadmap.
-- **Scale.** The model only knows SDNET's camera distance; photos taken much closer or farther need resizing.
+- **Scale.** The model only knows SDNET's camera distance. On 5 hand-marked photos (experiment 11) the default
+  scale finds 79% of crack cells with 70% precision, but a distant shot of thin cracks needs `--scale 1.5`–`2`,
+  a close-up of wide cracks `--scale 0.5`, and a photo with strong perspective has no good single scale.
+- **Crack-free photos are not tested.** All demo photos contain cracks, so false alarms on clean concrete are
+  measured only on SDNET's test patches.
 - **Latency is from a T4**, not a Jetson. The numbers show relative gains, not absolute edge latency.
 
 ## Repo layout

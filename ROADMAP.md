@@ -85,9 +85,9 @@ README headline F1 comes from that split.
 - [x] **Batched preprocessing** (`--preprocess fast`, default; experiment 10): 12 MP photo 1.9 → 1.3 s on a T4
       (TensorRT network step 0.67 s), 5.8 s with ONNX Runtime on 2 CPU cores; tile scores within 0.008 of
       Ultralytics' own path, no flagged-tile change
-- [ ] **Hand-marked cracks + scale sweep**: `tools/label_cells.html` (mark 128 px cells a crack passes through,
-      saved to `assets/labels/`), `scripts/eval_cells.py` (cell precision / recall / F1 and AP per photo and
-      `--scale`), notebook 08. *Left:* labels for the demo photos, then the Colab run
+- [x] **Hand-marked cracks + scale sweep** (experiment 11): `tools/label_cells.html`, `assets/labels/` (299
+      cracked cells on 5 photos), `scripts/eval_cells.py`, notebook 08. Scale 1: cell P 0.70, R 0.79, F1 0.74,
+      AP 0.82; no other scale wins on every photo, so the default stays 1 (D14)
 
 Done when:
 - one command turns a phone photo of a cracked wall into an overlay image and a JSON report, on CPU with ONNX and
@@ -97,7 +97,8 @@ Done when:
 - ONNX and TensorRT tile scores match PyTorch within 0.01 on the demo photos (ONNX: 0.0000 on the same
   preprocessing ✅; TensorRT FP16: 0.027 ❌, 1 flagged tile of 870 differs; check an FP32 engine);
 - on 3–5 hand-marked photos, the flagged tiles cover the marked cracks (reported as tile-level recall and
-  precision, with the photos in `assets/`).
+  precision, with the photos in `assets/`) ✅ 5 photos, 128 px cells: recall 0.79, precision 0.70 at scale 1;
+  weak on the far bridge (R 0.34) and the perspective pavement (R 0.18), experiment 11.
 
 ## v0.4 — Polish + Portfolio
 - [ ] `src/crackdet/` package (data, metrics, threshold, tiling, backends, cli); `scripts/` become thin wrappers

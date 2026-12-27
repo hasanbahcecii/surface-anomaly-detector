@@ -68,6 +68,13 @@ cannot tell models apart. A new model is adopted only if, scored on the same val
 the bootstrap interval of the F1 *difference* lies above 0. This replaces the +0.01 part of the yolo11n rule;
 the latency part stays.
 
+### D14 — Keep `--scale 1` as the default (2026-12-27)
+On the 5 hand-marked photos (experiment 11), scale 1 gives pooled cell F1 0.741 / AP 0.819. Scale 1.5 (F1 0.765)
+and 2 (AP 0.872) score higher pooled, but each loses the pavement's crack entirely, 2 halves the wall's recall,
+and 5 photos with one labeller cannot separate differences this small. The default stays 1; the README advises
+1.5–2 for distant shots of thin cracks and 0.5 for close-ups of wide ones. *Revisit if* a labelled set with more
+photos (and crack-free ones) shows one scale, or a max over several scales, winning across photos.
+
 ## Advisor log
 
 External models (e.g. Gemini) review plans and docs. Their suggestions are checked against the repo before use.
