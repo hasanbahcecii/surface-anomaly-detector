@@ -77,8 +77,9 @@ README headline F1 comes from that split.
 - [x] **Threshold profiles**: `--threshold` defaults to 0.5 (argmax). `--profile sensitive` uses the high-recall
       threshold tuned on val, read from `threshold.json`
 - [x] **Video**: every Nth frame (`--every`), annotated MP4 out
-- [ ] **Demo images**: large concrete photos under a licence that allows publishing (your own phone photos are the
-      simplest), stored under `assets/` if they are small enough
+- [x] **Demo images**: 5 open-licence photos from Wikimedia Commons in `assets/photos/` (two bridge piers, a
+      wall, a pavement, a CC0 texture), sources in `assets/ATTRIBUTION.md`. None is crack-free yet, so false
+      alarms on clean concrete are not measured
 - [ ] Throughput table: tiles/s and seconds per 12 MP photo, per backend (Colab T4 and CPU)
 
 Done when:
