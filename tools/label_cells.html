@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crack cell labeller</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 12px; background: #1e1e1e; color: #ddd; }
+  header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  button, label.btn { background: #333; color: #eee; border: 1px solid #555; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+  button:hover, label.btn:hover { background: #444; }
+  input[type=file] { display: none; }
+  #wrap { position: relative; display: inline-block; }
+  canvas { display: block; cursor: crosshair; }
+  #info { color: #aaa; }
+  kbd { background: #333; border: 1px solid #555; border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <label class="btn">Open photo<input type="file" id="img" accept="image/*"></label>
+  <label class="btn">Open labels (.cells.json)<input type="file" id="lab" accept=".json"></label>
+  <button id="save">Download labels</button>
+  <button id="clear">Clear</button>
+  <label><input type="checkbox" id="grid" checked> grid</label>
+  <span id="info">Open a photo from assets/photos/.</span>
+</header>
+<p id="help">Click or drag over every cell a <b>visible crack</b> passes through (red = cracked). Drag starting on a
+red cell to erase. Joints, formwork lines, edges and stains are not cracks. <kbd>G</kbd> toggles the grid. Save the
+file as <code>assets/labels/&lt;photo name&gt;.cells.json</code>.</p>
+<div id="wrap"><canvas id="cv"></canvas></div>
+<script>
+const CELL = 128;  // pixels of the original photo; must match scripts/eval_cells.py
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+let img = null, name = "", rows = 0, cols = 0, k = 1, cracked = new Set(), painting = null;
+
+function fit() {
+  k = Math.min(1, (window.innerWidth - 40) / img.width);
+  cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  draw();
+}
+function draw() {
+  if (!img) return;
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  ctx.fillStyle = "rgba(255,0,0,0.35)";
+  for (const key of cracked) {
+    const [r, c] = key.split(",").map(Number);
+    ctx.fillRect(c * CELL * k, r * CELL * k, CELL * k, CELL * k);
+  }
+  if (document.getElementById("grid").checked) {
+    ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let c = 0; c <= cols; c++) { const x = Math.min(c * CELL, img.width) * k; ctx.moveTo(x, 0); ctx.lineTo(x, cv.height); }
+    for (let r = 0; r <= rows; r++) { const y = Math.min(r * CELL, img.height) * k; ctx.moveTo(0, y); ctx.lineTo(cv.width, y); }
+    ctx.stroke();
+  }
+  document.getElementById("info").textContent =
+    `${name}: ${img.width}×${img.height}, ${rows}×${cols} cells of ${CELL} px, ${cracked.size} marked cracked`;
+}
+function cellAt(e) {
+  const b = cv.getBoundingClientRect();
+  const c = Math.floor((e.clientX - b.left) / k / CELL), r = Math.floor((e.clientY - b.top) / k / CELL);
+  return r >= 0 && r < rows && c >= 0 && c < cols ? `${r},${c}` : null;
+}
+cv.addEventListener("mousedown", e => {
+  const key = cellAt(e); if (!key) return;
+  painting = !cracked.has(key);
+  painting ? cracked.add(key) : cracked.delete(key); draw();
+});
+cv.addEventListener("mousemove", e => {
+  if (painting === null) return;
+  const key = cellAt(e); if (!key) return;
+  painting ? cracked.add(key) : cracked.delete(key); draw();
+});
+window.addEventListener("mouseup", () => painting = null);
+window.addEventListener("resize", () => img && fit());
+window.addEventListener("keydown", e => {
+  if (e.key === "g" || e.key === "G") { const g = document.getElementById("grid"); g.checked = !g.checked; draw(); }
+});
+document.getElementById("grid").addEventListener("change", draw);
+document.getElementById("img").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const im = new Image();
+  im.onload = () => {
+    img = im; name = f.name; rows = Math.ceil(im.height / CELL); cols = Math.ceil(im.width / CELL);
+    cracked = new Set(); fit();
+  };
+  im.src = URL.createObjectURL(f);
+});
+document.getElementById("lab").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => {
+    const d = JSON.parse(t);
+    if (d.cell !== CELL) { alert(`label file uses ${d.cell}px cells, this tool ${CELL}px`); return; }
+    if (img && (d.width !== img.width || d.height !== img.height)) { alert("label file is for a different image size"); return; }
+    cracked = new Set(d.cracked.map(([r, c]) => `${r},${c}`)); draw();
+  });
+});
+document.getElementById("save").addEventListener("click", () => {
+  if (!img) return;
+  const cells = [...cracked].map(s => s.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const out = { image: name, width: img.width, height: img.height, cell: CELL, rows, cols, cracked: cells,
+                labelled_by: "human", tool: "tools/label_cells.html" };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+  a.download = name.replace(/\.[^.]+$/, "") + ".cells.json"; a.click();
+});
+document.getElementById("clear").addEventListener("click", () => { if (confirm("Clear all marks?")) { cracked.clear(); draw(); } });
+</script>
+</body>
+</html>

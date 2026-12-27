@@ -42,6 +42,7 @@ All training and GPU work runs on Google Colab (free T4). To run a notebook:
 | [`05_grouped_split_colab`](notebooks/05_grouped_split_colab.ipynb) | baseline retrained on a per-photo split |
 | [`06_bootstrap_colab`](notebooks/06_bootstrap_colab.ipynb) | 95% interval over photos for the per-photo F1 |
 | [`07_detect_demo_colab`](notebooks/07_detect_demo_colab.ipynb) | `detect.py` on the demo photos with every backend, agreement + throughput |
+| [`08_cells_scale_colab`](notebooks/08_cells_scale_colab.ipynb) | heatmaps vs hand-marked crack cells, `--scale` sweep |
 
 ### Find cracks in a photo (v0.3, in progress)
 
@@ -176,7 +177,8 @@ random-split weights; latency does not depend on the split, and v0.3 re-exports 
 ```
 detect.py                  v0.3 CLI: image / folder / video -> heatmap overlay + JSON report
 src/crackdet/              tiling + stitching, regions + overlay, Detector (any Ultralytics backend)
-tests/                     pytest: tile coordinates, stitching, synthetic crack, regions, profiles
+tests/                     pytest: tiling, stitching, regions, profiles, preprocessing, cell metrics
+tools/label_cells.html     mark crack cells on a photo in the browser -> assets/labels/<photo>.cells.json
 scripts/prepare_data.py    SDNET2018 -> train/val/test folders (+ split_manifest.csv)
 scripts/check_split.py     surface tags + source-photo overlap between splits (CPU)
 scripts/bootstrap_f1.py    95% interval for P / R / F1, resampling whole photos (CPU)
@@ -185,7 +187,8 @@ scripts/tune_threshold.py  pick the cracked-class threshold on val, report on te
 scripts/show_errors.py     image grids of the most confident missed cracks / false alarms
 scripts/export.py          checkpoint -> ONNX (FP32) / TensorRT engine (FP16)
 scripts/benchmark.py       latency + accuracy per backend (PyTorch, ONNX Runtime, TensorRT)
-notebooks/                 Colab notebooks 01-07
+scripts/eval_cells.py      heatmap vs hand-marked crack cells, per --scale (P / R / F1, AP)
+notebooks/                 Colab notebooks 01-08
 docs/                      experiment log, decisions, reproduction guide, error grids
 data/                      (gitignored) raw + processed data
 ```

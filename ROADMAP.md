@@ -85,6 +85,21 @@ README headline F1 comes from that split.
 - [x] **Batched preprocessing** (`--preprocess fast`, default; experiment 10): 12 MP photo 1.9 → 1.3 s on a T4
       (TensorRT network step 0.67 s), 5.8 s with ONNX Runtime on 2 CPU cores; tile scores within 0.008 of
       Ultralytics' own path, no flagged-tile change
+- [ ] **Hand-marked cracks + scale sweep**: `tools/label_cells.html` (mark 128 px cells a crack passes through,
+      saved to `assets/labels/`), `scripts/eval_cells.py` (cell precision / recall / F1 and AP per photo and
+      `--scale`), notebook 08. *Left:* labels for the demo photos, then the Colab run
+
+Done when:
+- one command turns a phone photo of a cracked wall into an overlay image and a JSON report, on CPU with ONNX and
+  on GPU with TensorRT;
+- unit tests show tile coordinates and stitching are exact (a synthetic image with a known crack position gets
+  its high scores in the right tiles);
+- ONNX and TensorRT tile scores match PyTorch within 0.01 on the demo photos (ONNX: 0.0000 on the same
+  preprocessing ✅; TensorRT FP16: 0.027 ❌, 1 flagged tile of 870 differs; check an FP32 engine);
+- on 3–5 hand-marked photos, the flagged tiles cover the marked cracks (reported as tile-level recall and
+  precision, with the photos in `assets/`).
+
+## v0.4 — Polish + Portfolio
 - [ ] `src/crackdet/` package (data, metrics, threshold, tiling, backends, cli); `scripts/` become thin wrappers
 - [ ] pytest on CPU with synthetic images, no dataset needed: split logic, threshold selection, tiling and
       stitching, metrics, ONNX ↔ PyTorch parity on a tiny model
