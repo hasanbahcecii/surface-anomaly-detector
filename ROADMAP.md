@@ -101,7 +101,7 @@ Done when:
   precision, with the photos in `assets/`) ✅ 5 photos, 128 px cells: recall 0.79, precision 0.70 at scale 1;
   weak on the far bridge (R 0.34) and the perspective pavement (R 0.18), experiment 11.
 
-## v0.4 — Polish + Portfolio (in progress)
+## v0.4 — Polish + Portfolio ✅
 - [x] `src/crackdet/` package (data, metrics, tiling, regions, detector, cells, cli) with `pyproject.toml`
       (`pip install -e .`, `crackdet-detect`); `scripts/` and `detect.py` import from it and still run from a
       plain checkout. prepare_data.py's manifests are byte-identical before and after (synthetic tree, both modes)
@@ -109,8 +109,10 @@ Done when:
       stitching, metrics, bootstrap, ONNX ↔ PyTorch parity on a tiny model (41 tests, ~3 s)
 - [x] Lint with ruff; GitHub Actions runs lint + tests on CPU for every push
 - [x] README: demo GIF at the top (`docs/demo.gif`, `tools/make_demo_gif.py`), results, limitations, how to reproduce
-- [ ] Weights as a GitHub Release (`best.pt`, `best.onnx`, and `threshold.json` for the `sensitive` profile;
-      TensorRT engines are tied to one GPU, so they are not shipped), optionally with a Hugging Face model card
+- [x] Weights as a GitHub Release: [v0.4.0](https://github.com/hasanbahcecii/surface-anomaly-detector/releases/tag/v0.4.0)
+      with `best.pt`, `best.onnx` and `threshold.json` (SHA-256 in `docs/release-v0.4.0.md`); checked to reproduce
+      notebook 07 on CPU and re-downloaded to match the checksums. No TensorRT engine (tied to one GPU); no
+      Hugging Face card yet
 - [x] LICENSE for the code (owner's choice: MIT) and a note on SDNET2018's terms for the data and weights
       (CC BY 4.0, USU DigitalCommons record, DOI 10.15142/T3TD19; note and citation in the README)
 

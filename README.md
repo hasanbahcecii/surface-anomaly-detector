@@ -26,7 +26,8 @@ the crack cells at 70% precision; distant shots and strong perspective do worse
 > (0.835 vs 0.817). A bootstrap over photos gives a 95% interval of 0.80–0.87, so F1 differences below ~0.03
 > cannot be told apart on one split. v0.3, the sliding-window CLI, is done: a 12 MP photo takes 1.1–1.3 s on a
 > T4, and on 5 hand-marked photos the flagged cells cover 79% of the crack cells at 70% precision. v0.4 (packaging,
-> CI, release) is next. See [ROADMAP.md](ROADMAP.md).
+> CI, release) is done too: weights are on the
+> [v0.4.0 release](https://github.com/hasanbahcecii/surface-anomaly-detector/releases/tag/v0.4.0). See [ROADMAP.md](ROADMAP.md).
 
 ## Why this is harder than it looks
 
