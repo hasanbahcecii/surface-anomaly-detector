@@ -39,7 +39,9 @@ const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 let img = null, name = "", rows = 0, cols = 0, k = 1, cracked = new Set(), painting = null;
 
 function fit() {
-  k = Math.min(1, (window.innerWidth - 40) / img.width);
+  // fit the whole photo on screen (width and height), so no part is hidden below the fold
+  const top = cv.getBoundingClientRect().top + window.scrollY;
+  k = Math.min(1, (window.innerWidth - 40) / img.width, (window.innerHeight - top - 16) / img.height);
   cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
   draw();
 }
