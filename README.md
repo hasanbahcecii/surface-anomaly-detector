@@ -59,7 +59,11 @@ All training and GPU work runs on Google Colab (free T4). To run a notebook:
 
 ### Find cracks in a photo (v0.3)
 
+Trained weights (`best.pt`, `best.onnx`, `threshold.json`) are on the
+[v0.4.0 release](https://github.com/hasanbahcecii/surface-anomaly-detector/releases/tag/v0.4.0):
+
 ```bash
+gh release download v0.4.0 -R hasanbahcecii/surface-anomaly-detector   # or download them from the release page
 pip install -e ".[onnx]"                                         # the crackdet package + ONNX Runtime
 crackdet-detect --input wall.jpg --weights best.onnx             # or best.pt / best.engine, or a folder / video
 crackdet-detect --input wall.jpg --weights best.onnx --profile sensitive --threshold-json threshold.json
