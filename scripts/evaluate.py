@@ -10,11 +10,13 @@ as cracked whenever P(cracked) >= threshold; scripts/tune_threshold.py picks one
 Usage:
     python scripts/evaluate.py --weights runs/classify/baseline/weights/best.pt --data data/processed --split test
     python scripts/evaluate.py ... --threshold 0.25
+    python scripts/evaluate.py ... --save-scores runs/x/test_scores.csv   # per-patch P(cracked), for bootstrap_f1.py
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -57,6 +59,7 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=128)
     ap.add_argument("--threshold", type=float, help=f"P({POSITIVE}) cut-off; default argmax")
     ap.add_argument("--out", type=Path, help="optional JSON file for the metrics")
+    ap.add_argument("--save-scores", type=Path, help="optional CSV: file name, true label, P(cracked) per patch")
     args = ap.parse_args()
 
     # Imported here so other scripts can reuse the helpers above without these deps.
@@ -86,6 +89,15 @@ def main() -> None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(report, indent=2))
         print(f"saved -> {args.out}")
+
+    if args.save_scores:
+        args.save_scores.parent.mkdir(parents=True, exist_ok=True)
+        with open(args.save_scores, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["file", "label", f"p_{POSITIVE}"])
+            for p, y, pr in zip(paths, y_true, probs[:, pos_idx]):
+                w.writerow([Path(p).name, names[int(y)], f"{pr:.6f}"])
+        print(f"saved -> {args.save_scores}")
 
 
 if __name__ == "__main__":

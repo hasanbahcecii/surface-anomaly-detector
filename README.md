@@ -40,6 +40,7 @@ All training and GPU work runs on Google Colab (free T4). To run a notebook:
 | [`03_export_benchmark_colab`](notebooks/03_export_benchmark_colab.ipynb) | ONNX / TensorRT export and latency benchmark |
 | [`04_yolo11n_colab`](notebooks/04_yolo11n_colab.ipynb) | YOLO11n backbone comparison |
 | [`05_grouped_split_colab`](notebooks/05_grouped_split_colab.ipynb) | baseline retrained on a per-photo split |
+| [`06_bootstrap_colab`](notebooks/06_bootstrap_colab.ipynb) | 95% interval over photos for the per-photo F1 |
 
 Step-by-step instructions, Drive layout and troubleshooting: [docs/REPRODUCE.md](docs/REPRODUCE.md).
 
@@ -150,12 +151,13 @@ random-split weights; latency does not depend on the split, and v0.3 re-exports 
 ```
 scripts/prepare_data.py    SDNET2018 -> train/val/test folders (+ split_manifest.csv)
 scripts/check_split.py     surface tags + source-photo overlap between splits (CPU)
+scripts/bootstrap_f1.py    95% interval for P / R / F1, resampling whole photos (CPU)
 scripts/evaluate.py        per-class precision / recall / F1 on a split (optional --threshold)
 scripts/tune_threshold.py  pick the cracked-class threshold on val, report on test
 scripts/show_errors.py     image grids of the most confident missed cracks / false alarms
 scripts/export.py          checkpoint -> ONNX (FP32) / TensorRT engine (FP16)
 scripts/benchmark.py       latency + accuracy per backend (PyTorch, ONNX Runtime, TensorRT)
-notebooks/                 Colab notebooks 01-05
+notebooks/                 Colab notebooks 01-06
 docs/                      experiment log, decisions, reproduction guide, error grids
 data/                      (gitignored) raw + processed data
 ```

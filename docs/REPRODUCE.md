@@ -21,6 +21,7 @@ Never paste the key into a cell or commit a `kaggle.json`; `.gitignore` excludes
 | `03_export_benchmark_colab.ipynb` | ONNX + TensorRT export, GPU and CPU benchmark | ~15 min | `export/` |
 | `04_yolo11n_colab.ipynb` | yolo11n-cls side run, re-scores the baseline in one session | ~2.5 h | `runs/yolo11n_224/` |
 | `05_grouped_split_colab.ipynb` | per-photo split + baseline retrain, logs `pip freeze` | ~2.5 h | `runs/baseline_grouped/` |
+| `06_bootstrap_colab.ipynb` | same split, per-patch scores, 95% interval over photos | ~10 min | `runs/baseline_grouped/` (`*_scores.csv`, `ci_*.json`) |
 
 Each notebook: **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**. Notebooks 02–05 need the
 baseline run on Drive; notebook 05's comparison table also reads `runs/yolo11n_224/`.
@@ -84,7 +85,9 @@ python scripts/benchmark.py --weights best.pt best.onnx best.engine --data data/
   instead of `main`:
   `https://colab.research.google.com/github/hasanbahcecii/surface-anomaly-detector/blob/<commit>/notebooks/<name>.ipynb`
 - **"Save a copy in GitHub" from Colab** commits the whole notebook with its outputs ("Created using Colab"). Pull
-  before editing locally, or local changes and the Colab save will conflict.
+  before editing locally, or local changes and the Colab save will conflict. It saves the notebook *as it was
+  opened*, so a fix pushed to that notebook after you opened it is silently reverted (this happened to notebook
+  05's output fix). Re-open the notebook from GitHub before saving if it changed in between.
 - **TensorRT export asks for a restart**: usually not needed, because the scripts run as separate processes and
   pick up the new packages. If the export cell fails right after the install, run it once more; restart the
   session only if it still fails.

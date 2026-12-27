@@ -47,8 +47,9 @@ Order matters: renaming a surface group changes the seeded split, so fix the sur
 - [x] Retrain the baseline overnight on Colab (notebook 05): evaluate, tune the threshold, error grids. Latency
       does not depend on the split, so the v0.2 table stands; re-export ONNX from the new weights for v0.3
 - [x] README reports both splits; the per-photo split becomes the headline (test F1 0.835, val 0.803)
-- [ ] **Bootstrap interval over photos**: `evaluate.py --save-scores` writes per-patch scores; a CPU script
-      resamples test photos (1,000×) and reports the F1 interval. README headline gets the interval
+- [ ] **Bootstrap interval over photos**: `evaluate.py --save-scores` and `scripts/bootstrap_f1.py` (resamples
+      whole photos within each surface, 1,000×) are done and tested on stub data; run notebook 06, then the
+      README headline gets the interval
 - [ ] Check whether the random split differs between sessions (experiment 5b, cause b): re-run it and compare with
       the November `split_manifest.csv`; fix the `mv` in notebooks 01–04 only after that, since it changes their split
 - [x] yolo11n-cls side run (notebook 04). **Adoption rule**, decided on val, not test: val F1 at least
