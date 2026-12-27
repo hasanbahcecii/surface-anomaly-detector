@@ -14,7 +14,7 @@ inference, and (next) run as a sliding window over large surface photos to show 
 > **Status:** v0.1 (dataset + baseline), v0.2 (ONNX / TensorRT) and the v0.2.1 per-photo split are done. The
 > first split shared every source photo between train and test; on a split by photo the score did not drop
 > (0.835 vs 0.817). A bootstrap over photos gives a 95% interval of 0.80–0.87, so F1 differences below ~0.03
-> cannot be told apart on one split. Next is v0.3, the sliding-window CLI. See [ROADMAP.md](ROADMAP.md).
+> cannot be told apart on one split. v0.3, the sliding-window CLI, is in progress. See [ROADMAP.md](ROADMAP.md).
 
 ## Why this is harder than it looks
 
@@ -41,6 +41,20 @@ All training and GPU work runs on Google Colab (free T4). To run a notebook:
 | [`04_yolo11n_colab`](notebooks/04_yolo11n_colab.ipynb) | YOLO11n backbone comparison |
 | [`05_grouped_split_colab`](notebooks/05_grouped_split_colab.ipynb) | baseline retrained on a per-photo split |
 | [`06_bootstrap_colab`](notebooks/06_bootstrap_colab.ipynb) | 95% interval over photos for the per-photo F1 |
+
+### Find cracks in a photo (v0.3, in progress)
+
+```bash
+pip install -r requirements.txt
+python detect.py --input wall.jpg --weights best.onnx            # or best.pt / best.engine, or a folder / video
+python detect.py --input wall.jpg --weights best.onnx --profile sensitive --threshold-json threshold.json
+```
+
+The photo is covered by 256 px tiles every 128 px; each tile is classified and the scores are averaged into a
+heatmap. Output in `outputs/`: `<name>_overlay.jpg` (flagged area coloured yellow to red, boxes around regions)
+and `<name>.json` (regions, flagged area, backend, timings; `--save-tiles` adds every tile's score). Videos:
+every `--every`-th frame is analysed and an annotated MP4 is written. `--scale` resizes the photo first, because
+the model only knows SDNET's patch scale. Tests: `python -m pytest tests`.
 
 Step-by-step instructions, Drive layout and troubleshooting: [docs/REPRODUCE.md](docs/REPRODUCE.md).
 
@@ -158,6 +172,9 @@ random-split weights; latency does not depend on the split, and v0.3 re-exports 
 ## Repo layout
 
 ```
+detect.py                  v0.3 CLI: image / folder / video -> heatmap overlay + JSON report
+src/crackdet/              tiling + stitching, regions + overlay, Detector (any Ultralytics backend)
+tests/                     pytest: tile coordinates, stitching, synthetic crack, regions, profiles
 scripts/prepare_data.py    SDNET2018 -> train/val/test folders (+ split_manifest.csv)
 scripts/check_split.py     surface tags + source-photo overlap between splits (CPU)
 scripts/bootstrap_f1.py    95% interval for P / R / F1, resampling whole photos (CPU)

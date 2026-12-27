@@ -59,22 +59,24 @@ Order matters: renaming a surface group changes the seeded split, so fix the sur
 Done when: no (surface, photo ID) key is in two splits (asserted by the script), no patch is `unknown`, and the
 README headline F1 comes from that split.
 
-## v0.3 — Inference Pipeline
+## v0.3 — Inference Pipeline (in progress)
 
 `python detect.py --input <image | folder | video> --weights best.{pt,onnx,engine}`
 
-- [ ] **Tiling**: cut the input into 256×256 tiles (the SDNET patch size) with stride 128 and pad the borders.
+- [x] **Tiling**: cut the input into 256×256 tiles (the SDNET patch size) with stride 128 and pad the borders.
       Flags: `--tile`, `--stride`, and `--scale`, which resizes the image first so its scale matches SDNET's
       camera distance (the only scale the model knows)
 - [ ] **Batched inference**: run each image's tiles in batches. This means re-exporting ONNX/TensorRT with a
       dynamic or fixed batch size (today's exports are batch 1), and it also attacks the preprocessing bottleneck
-      found in v0.2
-- [ ] **Any backend**: `.pt`, `.onnx`, `.engine` through the same Ultralytics loader
-- [ ] **Outputs**: a heatmap overlay (P(cracked) per tile, averaged where tiles overlap), boxes around connected
+      found in v0.2. *Done:* `detect.py` sends tiles in batches of `--batch`; Ultralytics feeds batch-1 exports
+      one tile at a time; `export.py --dynamic [--batch N]` exports a dynamic batch; the detector warms up once
+      so per-image timings are steady-state. *Left:* re-export the per-photo model on Colab and measure
+- [x] **Any backend**: `.pt`, `.onnx`, `.engine` through the same Ultralytics loader
+- [x] **Outputs**: a heatmap overlay (P(cracked) per tile, averaged where tiles overlap), boxes around connected
       flagged regions, and a JSON report (tile scores, flagged area %, backend, timings)
-- [ ] **Threshold profiles**: `--threshold` defaults to 0.5 (argmax). `--profile sensitive` uses the high-recall
+- [x] **Threshold profiles**: `--threshold` defaults to 0.5 (argmax). `--profile sensitive` uses the high-recall
       threshold tuned on val, read from `threshold.json`
-- [ ] **Video**: every Nth frame (`--every`), annotated MP4 out
+- [x] **Video**: every Nth frame (`--every`), annotated MP4 out
 - [ ] **Demo images**: large concrete photos under a licence that allows publishing (your own phone photos are the
       simplest), stored under `assets/` if they are small enough
 - [ ] Throughput table: tiles/s and seconds per 12 MP photo, per backend (Colab T4 and CPU)

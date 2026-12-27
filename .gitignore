@@ -17,3 +17,6 @@ venv/
 # Secrets
 kaggle.json
 .env
+
+# detect.py output
+outputs/
