@@ -127,6 +127,7 @@ no photo is in two splits.
 
 First attempt (2026-12-27) stopped during training: `Walls/` had become `data/raw`, and a rule that tagged
 top-level folders as `deck` tagged the walls as decks (deck 31,758 = 13,620 + 18,138). The rule is gone; the
-notebook now creates `data/raw` before moving, `prepare_data.py --group-by-source` exits if any image has no
+notebook now unzips into a fresh folder that becomes `data/raw` (and re-downloads if an old `data/raw` lacks a
+surface folder), rebuilds the split on every run so a stale manifest is never checked, `prepare_data.py --group-by-source` exits if any image has no
 surface tag, and the notebook asserts deck 13,620 / pavement 24,334 / wall 18,138 and 230 photos. Expect about 32–35 test photos, so the test F1 will be noisier than before. Results
 pending.
