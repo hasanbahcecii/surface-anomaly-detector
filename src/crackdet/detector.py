@@ -1,8 +1,15 @@
 """Sliding-window crack detector: tiles -> patch classifier -> heatmap -> regions.
 
-Any Ultralytics classification checkpoint or export works (`.pt`, `.onnx`, `.engine`): tiles go through
-`YOLO.predict`, so preprocessing is the same as in training and in scripts/evaluate.py. Static-batch exports
-are fed in chunks of their export batch by Ultralytics itself.
+Any Ultralytics classification checkpoint or export works (`.pt`, `.onnx`, `.engine`).
+
+Two preprocessing paths, chosen with `preprocess=`:
+- `ultralytics`: tiles go through `YOLO.predict`, exactly as in training and scripts/evaluate.py. Ultralytics
+  prepares each tile on the CPU (numpy -> PIL -> bilinear resize -> tensor), about 1.4 ms per tile on a Colab
+  CPU, which capped every GPU backend near 700 tiles/s (experiment 9).
+- `fast` (default): the same steps for a whole batch at once: BGR->RGB, a batched uint8 bilinear resize with
+  antialiasing (torchvision; matches PIL's BILINEAR to 1-2 grey levels), then /255 on the model's device, and
+  the Ultralytics backend (AutoBackend) is called directly. Scores differ from `ultralytics` only by the
+  resize kernels' rounding; tests/test_preprocess.py and `detect.py --preprocess ultralytics` check this.
 """
 
 from __future__ import annotations
@@ -37,7 +44,7 @@ def profile_threshold(weights: str | Path, profile: str, threshold_json: str | P
 class Detector:
     def __init__(self, weights: str | Path, imgsz: int = 224, device: str | None = None, batch: int = 64,
                  tile: int = 256, stride: int = 128, scale: float = 1.0, threshold: float = 0.5,
-                 min_area: int = 0):
+                 min_area: int = 0, preprocess: str = "fast"):
         from ultralytics import YOLO  # imported here so tiling/regions stay usable without it
 
         self.weights = Path(weights)
@@ -45,15 +52,48 @@ class Detector:
         self.imgsz, self.device, self.batch = imgsz, device, batch
         self.tile, self.stride, self.scale, self.threshold = tile, stride, scale, threshold
         self.min_area = min_area
+        if preprocess not in ("fast", "ultralytics"):
+            raise ValueError(f"preprocess must be 'fast' or 'ultralytics', got {preprocess!r}")
+        self.preprocess = preprocess
         self.backend = BACKENDS.get(self.weights.suffix, self.weights.suffix)
         self._pos = None  # class index of `cracked`, known after the first predict for exported models
-        # Warm up (session creation, CUDA/TensorRT init) so per-image timings measure steady-state work.
+        # Warm up (session creation, CUDA/TensorRT init) so per-image timings measure steady-state work. The first
+        # predict also builds the AutoBackend that the fast path calls, and tells us the class index of `cracked`.
         t = time.perf_counter()
-        self.tile_scores(np.zeros((1, tile, tile, 3), np.uint8))
+        self._predict_scores(np.zeros((1, tile, tile, 3), np.uint8))
+        if self.preprocess == "fast":
+            self._fast_scores(np.zeros((min(batch, 8), tile, tile, 3), np.uint8))
         self.warmup_ms = round(1e3 * (time.perf_counter() - t), 1)
 
     def tile_scores(self, tile_images: np.ndarray) -> np.ndarray:
         """P(cracked) for each BGR tile."""
+        if self.preprocess == "fast":
+            return self._fast_scores(tile_images)
+        return self._predict_scores(tile_images)
+
+    def _fast_scores(self, tile_images: np.ndarray) -> np.ndarray:
+        import torch
+        import torchvision.transforms.v2.functional as TF
+        from torchvision.transforms import InterpolationMode
+
+        backend = self.model.predictor.model  # AutoBackend, built by the warm-up predict
+        out = []
+        with torch.inference_mode():
+            for i in range(0, len(tile_images), self.batch):
+                rgb = np.ascontiguousarray(tile_images[i:i + self.batch, ..., ::-1])  # BGR -> RGB
+                x = torch.from_numpy(rgb).permute(0, 3, 1, 2)  # NCHW uint8
+                if x.shape[-2:] != (self.imgsz, self.imgsz):
+                    # uint8 bilinear + antialias on the CPU reproduces PIL's BILINEAR (what Ultralytics uses)
+                    # to within 1-2 grey levels; a float resize on the GPU differs more.
+                    x = TF.resize(x, [self.imgsz, self.imgsz], interpolation=InterpolationMode.BILINEAR,
+                                  antialias=True)
+                x = x.to(backend.device, non_blocking=True).float().div_(255).contiguous()
+                y = backend(x)
+                y = y[0] if isinstance(y, (list, tuple)) else y
+                out.append(y[:, self._pos].float().cpu().numpy())
+        return np.concatenate(out)
+
+    def _predict_scores(self, tile_images: np.ndarray) -> np.ndarray:
         out = []
         for i in range(0, len(tile_images), self.batch):
             results = self.model.predict(list(tile_images[i:i + self.batch]), imgsz=self.imgsz,
@@ -87,7 +127,7 @@ class Detector:
         inv = 1 / self.scale
         report = {
             "image_size": [w0, h0],
-            "weights": str(self.weights), "backend": self.backend,
+            "weights": str(self.weights), "backend": self.backend, "preprocess": self.preprocess,
             "tile": self.tile, "stride": self.stride, "scale": self.scale, "threshold": self.threshold,
             "n_tiles": grid.n_tiles,
             "flagged_tiles": int((scores >= self.threshold).sum()),

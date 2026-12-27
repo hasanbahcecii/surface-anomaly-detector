@@ -92,7 +92,9 @@ def main() -> None:
     ap.add_argument("--threshold", type=float, help="explicit P(cracked) threshold; overrides --profile")
     ap.add_argument("--threshold-json", type=Path, help="threshold.json for --profile sensitive")
     ap.add_argument("--min-area", type=int, default=0, help="drop regions smaller than this many pixels")
-    ap.add_argument("--batch", type=int, default=64, help="tiles per predict call")
+    ap.add_argument("--batch", type=int, default=64, help="tiles per model call")
+    ap.add_argument("--preprocess", choices=("fast", "ultralytics"), default="fast",
+                    help="fast: batched on the model's device; ultralytics: YOLO.predict per tile (reference)")
     ap.add_argument("--device", default=None, help="e.g. cpu, 0")
     ap.add_argument("--every", type=int, default=10, help="video: analyse every N-th frame")
     ap.add_argument("--save-tiles", action="store_true", help="include every tile's score in the JSON")
@@ -114,8 +116,9 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
 
     det = Detector(args.weights, imgsz=args.imgsz, device=args.device, batch=args.batch, tile=args.tile,
-                   stride=args.stride, scale=args.scale, threshold=threshold, min_area=args.min_area)
-    print(f"{det.backend} | threshold {threshold:.3f} | tile {args.tile} stride {args.stride} scale {args.scale} "
+                   stride=args.stride, scale=args.scale, threshold=threshold, min_area=args.min_area,
+                   preprocess=args.preprocess)
+    print(f"{det.backend} ({args.preprocess} preprocessing) | threshold {threshold:.3f} | tile {args.tile} stride {args.stride} scale {args.scale} "
           f"| warm-up {det.warmup_ms:.0f} ms")
     for path in inputs:
         if path.suffix.lower() in VIDEO_EXTS:

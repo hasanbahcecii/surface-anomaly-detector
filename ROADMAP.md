@@ -83,7 +83,10 @@ README headline F1 comes from that split.
 - [x] Throughput table: tiles/s and seconds per 12 MP photo, per backend (Colab T4 and CPU), experiment 9.
       12 MP photo: 1.8 s PyTorch on T4, 6.4 s ONNX Runtime on 2 vCPUs. GPU backends are preprocessing-bound
 - [ ] **Batched preprocessing**: resize/normalise all tiles of an image at once and call the backend directly, so
-      TensorRT's network speed shows up end to end; must keep tile scores within the agreement target
+      TensorRT's network speed shows up end to end; must keep tile scores within the agreement target.
+      *Done:* `--preprocess fast` (default) — batched uint8 bilinear resize (matches PIL within 2 grey levels,
+      `tests/test_preprocess.py`), then AutoBackend; vs Ultralytics' own path on CPU: max tile-score difference
+      0.0022, no flagged-tile change. *Left:* GPU timing with notebook 07 (now also runs the reference path)
 
 Done when:
 - one command turns a phone photo of a cracked wall into an overlay image and a JSON report, on CPU with ONNX and

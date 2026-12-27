@@ -55,7 +55,8 @@ The photo is covered by 256 px tiles every 128 px; each tile is classified and t
 heatmap. Output in `outputs/`: `<name>_overlay.jpg` (flagged area coloured yellow to red, boxes around regions)
 and `<name>.json` (regions, flagged area, backend, timings; `--save-tiles` adds every tile's score). Videos:
 every `--every`-th frame is analysed and an annotated MP4 is written. `--scale` resizes the photo first, because
-the model only knows SDNET's patch scale. Tests: `python -m pytest tests`.
+the model only knows SDNET's patch scale. Tiles are preprocessed in batches (`--preprocess fast`, default);
+`--preprocess ultralytics` uses Ultralytics' per-tile path as a reference. Tests: `python -m pytest tests`.
 
 Step-by-step instructions, Drive layout and troubleshooting: [docs/REPRODUCE.md](docs/REPRODUCE.md).
 

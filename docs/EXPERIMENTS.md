@@ -222,7 +222,7 @@ flags 40–91%. The upscaled 12 MP version of the close-up flags 38.4% vs 55.1% 
 on scale, as expected. Whether the flagged areas are the cracks is judged from the overlays and, for numbers, from
 hand-marked cracks (ROADMAP).
 
-**Overlays, by eye** (embedded in the saved notebook 07; not yet scored against hand marks):
+**Overlays, by eye** (embedded in notebook 07 as saved by Colab in commit 7486335; not yet scored against hand marks):
 - *Bridge pier, close-up:* the band with many vertical cracks is flagged almost entirely, as it should be. Some
   tiles on the smooth band above, which has formwork lines but no visible cracks, are flagged too (probable false
   alarms), plus one weak region (0.53) at the top edge.
