@@ -35,8 +35,9 @@ def main() -> None:
             out = model.export(format="onnx", imgsz=args.imgsz, simplify=True, device=args.device,
                                dynamic=args.dynamic)
         else:
-            out = model.export(format="engine", imgsz=args.imgsz, half=not args.fp32_engine, device=args.device,
-                               dynamic=args.dynamic, batch=args.batch)
+            # quantize=16: FP16 (TensorRT 11 casts the ONNX graph with ModelOpt AutoCast); None: plain FP32.
+            out = model.export(format="engine", imgsz=args.imgsz, quantize=None if args.fp32_engine else 16,
+                               device=args.device, dynamic=args.dynamic, batch=args.batch)
         size_mb = Path(out).stat().st_size / 1e6
         print(f"{fmt}: {out} ({size_mb:.1f} MB)")
 

@@ -43,6 +43,7 @@ All training and GPU work runs on Google Colab (free T4). To run a notebook:
 | [`06_bootstrap_colab`](notebooks/06_bootstrap_colab.ipynb) | 95% interval over photos for the per-photo F1 |
 | [`07_detect_demo_colab`](notebooks/07_detect_demo_colab.ipynb) | `detect.py` on the demo photos with every backend, agreement + throughput |
 | [`08_cells_scale_colab`](notebooks/08_cells_scale_colab.ipynb) | heatmaps vs hand-marked crack cells, `--scale` sweep |
+| [`09_trt_fp32_colab`](notebooks/09_trt_fp32_colab.ipynb) | TensorRT FP16 vs FP32 engine: tile-score agreement with PyTorch, speed |
 
 ### Find cracks in a photo (v0.3, in progress)
 
@@ -193,7 +194,7 @@ scripts/show_errors.py     image grids of the most confident missed cracks / fal
 scripts/export.py          checkpoint -> ONNX (FP32) / TensorRT engine (FP16)
 scripts/benchmark.py       latency + accuracy per backend (PyTorch, ONNX Runtime, TensorRT)
 scripts/eval_cells.py      heatmap vs hand-marked crack cells, per --scale (P / R / F1, AP)
-notebooks/                 Colab notebooks 01-08
+notebooks/                 Colab notebooks 01-09
 docs/                      experiment log, decisions, reproduction guide, error grids
 data/                      (gitignored) raw + processed data
 ```

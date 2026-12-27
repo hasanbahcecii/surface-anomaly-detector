@@ -24,6 +24,7 @@ Never paste the key into a cell or commit a `kaggle.json`; `.gitignore` excludes
 | `06_bootstrap_colab.ipynb` | same split, per-patch scores, 95% interval over photos | ~10 min | `runs/baseline_grouped/` (`*_scores.csv`, `ci_*.json`) |
 | `07_detect_demo_colab.ipynb` | dynamic-batch ONNX/TensorRT export, `detect.py` on `assets/photos` per backend | ~15 min | `detect/` (overlays, JSON, exports) |
 | `08_cells_scale_colab.ipynb` | `scripts/eval_cells.py` on the labelled photos (`assets/labels/`) at several `--scale` values | ~5 min | `cells/` (CSV, JSON, overlays) |
+| `09_trt_fp32_colab.ipynb` | FP16 and FP32 TensorRT engines vs PyTorch on the demo photos (scale 1 and 2), 12 MP timing | ~10 min | `trt_precision/` (JSON per backend) |
 
 Each notebook: **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**. Notebooks 02–05 need the
 baseline run on Drive; notebook 05's comparison table also reads `runs/yolo11n_224/`.

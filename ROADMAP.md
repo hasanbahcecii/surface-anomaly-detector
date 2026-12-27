@@ -95,7 +95,7 @@ Done when:
 - unit tests show tile coordinates and stitching are exact (a synthetic image with a known crack position gets
   its high scores in the right tiles);
 - ONNX and TensorRT tile scores match PyTorch within 0.01 on the demo photos (ONNX: 0.0000 on the same
-  preprocessing ✅; TensorRT FP16: 0.027 ❌, 1 flagged tile of 870 differs; check an FP32 engine);
+  preprocessing ✅; TensorRT FP16: 0.027 ❌, 1 flagged tile of 870 differs; FP32 engine check: notebook 09);
 - on 3–5 hand-marked photos, the flagged tiles cover the marked cracks (reported as tile-level recall and
   precision, with the photos in `assets/`) ✅ 5 photos, 128 px cells: recall 0.79, precision 0.70 at scale 1;
   weak on the far bridge (R 0.34) and the perspective pavement (R 0.18), experiment 11.
