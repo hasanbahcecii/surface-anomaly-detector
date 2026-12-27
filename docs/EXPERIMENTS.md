@@ -14,6 +14,7 @@ outputs live on Google Drive under `MyDrive/surface-anomaly-detector/runs/<name>
 | 5b | 2026-12-27 | `baseline` re-scored | same weights, today's Colab | 0.817 | 0.901 / 0.747 | 1,033 | — |
 | 6 | 2026-12-27 | leakage check | none (manifest analysis) | — | — | — | all 230 photos in every split |
 | 7 | 2026-12-27 | `baseline_grouped` | per-photo split (notebook 05) | **0.835** (val 0.803) | 0.906 / 0.775 | 1,318 | new headline |
+| 8 | 2026-12-27 | bootstrap over photos | none (notebook 06) | 0.835 [0.804, 0.870] | — | — | ±0.03 noise |
 
 ## 1. Baseline — `baseline` (notebook 01)
 
@@ -132,8 +133,8 @@ surface folder), rebuilds the split on every run so a stale manifest is never ch
 surface tag, and the notebook asserts deck 13,620 / pavement 24,334 / wall 18,138 and 230 photos.
 
 Second attempt: data/raw rebuilt, counts and 230 photos asserted, 0 photos shared. Split: train 39,514, val 8,784,
-test 7,794 patches (1,173 cracked, 15.1%); about 30 test photos (the per-surface photo counts were not printed
-in that session and are in `runs/baseline_grouped/split_manifest.csv`). Same recipe as run 1, AdamW explicit.
+test 7,794 patches (1,173 cracked, 15.1%). Photos (deck / pavement / wall): train 38 / 73 / 51, val 9 / 16 / 11,
+test 7 / 15 / 10 (printed by notebook 06, which rebuilt the identical split). Same recipe as run 1, AdamW explicit.
 30 epochs in 1.95 h, best val top-1 0.946 (epoch 27). `pip_freeze.txt` saved next to the run.
 
 | Split | Val F1 (argmax) | Test P | Test R | Test F1 | Acc | Missed | False alarms | @90% val recall: thr / test R / P / false alarms |
@@ -148,10 +149,31 @@ Cracked patches below P 0.5 / 0.1 / 0.01: 264 / 110 / 6 of 1,173 (random split v
 Reading:
 - **No measurable inflation from the leakage.** Val F1 0.810 → 0.803 (−0.007), test 0.817 → 0.835 (+0.018).
   The two test sets differ, so these are not paired comparisons.
-- **The per-photo val/test gap (0.032) is larger than the effect of the re-split.** With ~30 test photos, a
+- **The per-photo val/test gap (0.032) is larger than the effect of the re-split.** With 32 test photos, a
   single split's F1 carries a few points of photo-level noise, and thresholds shift between photo sets (90% val
   recall → 93% test recall). Next: a bootstrap interval over photos, using per-patch scores saved by
   `evaluate.py`.
 - The share of very confident misses is unchanged (6 below 0.01), consistent with label noise (D7).
  Expect about 32–35 test photos, so the test F1 will be noisier than before. Results
 pending.
+
+## 8. Bootstrap interval over photos (notebook 06)
+
+Notebook 06 rebuilt the per-photo split (byte-identical manifest to run 7), saved per-patch scores of
+`baseline_grouped` with `evaluate.py --save-scores` (val F1 0.8030, test F1 0.8355: same as run 7), and ran
+`scripts/bootstrap_f1.py`: 1,000 resamples of whole photos within each surface, percentile intervals.
+
+| Split | Photos | Threshold | Precision | Recall | F1 (sd) |
+|---|---|---|---|---|---|
+| test | 32 | argmax | 0.906 [0.876, 0.932] | 0.775 [0.723, 0.836] | 0.835 [0.804, 0.870] (0.017) |
+| val | 36 | argmax | 0.890 [0.861, 0.919] | 0.732 [0.688, 0.775] | 0.803 [0.773, 0.831] (0.016) |
+| test | 32 | 0.07 | 0.453 [0.399, 0.513] | 0.930 [0.904, 0.955] | 0.609 [0.557, 0.663] (0.027) |
+
+Reading:
+- One split's F1 is known to about ±0.03 (95%). The val/test gap of 0.032 is about 1.4 standard deviations of
+  the difference (sd ≈ 0.023 for two independent sets of photos), so it is consistent with photo-sampling noise.
+- The random-split scores (0.814–0.817) fall inside the per-photo test interval: the leakage effect, if any, is
+  smaller than the noise of a 32-photo test set.
+- Recall varies more across photos than precision (sd 0.029 vs 0.014): some photos' cracks are much harder.
+- The ROADMAP adoption rule (+0.01 val F1) is below this noise on unpaired numbers. Future comparisons score
+  both models on the same photos and bootstrap the *difference* (paired), which cancels the photo effect (D13).

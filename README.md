@@ -6,15 +6,15 @@ inference, and (next) run as a sliding window over large surface photos to show 
 
 | | |
 |---|---|
-| **Cracked-class F1**, test photos never seen in training (7,794 patches) | **0.835** (precision 0.906, recall 0.775); val 0.803 |
+| **Cracked-class F1**, 32 test photos never seen in training (7,794 patches) | **0.835**, 95% CI 0.80–0.87 (precision 0.906, recall 0.775) |
 | **Latency**, TensorRT FP16 on a T4 (batch 1) | **0.77 ms** per patch, 3× faster than PyTorch |
 | **Latency**, ONNX Runtime on 2 CPU cores | 4.8 ms per patch |
 | Training | 30 epochs, ~2 h on a free Colab T4 |
 
 > **Status:** v0.1 (dataset + baseline), v0.2 (ONNX / TensorRT) and the v0.2.1 per-photo split are done. The
 > first split shared every source photo between train and test; on a split by photo the score did not drop
-> (0.835 vs 0.817), but val and test now differ by 0.03, so the headline is uncertain by a few points until a
-> confidence interval over photos is added. Next is v0.3, the sliding-window CLI. See [ROADMAP.md](ROADMAP.md).
+> (0.835 vs 0.817). A bootstrap over photos gives a 95% interval of 0.80–0.87, so F1 differences below ~0.03
+> cannot be told apart on one split. Next is v0.3, the sliding-window CLI. See [ROADMAP.md](ROADMAP.md).
 
 ## Why this is harder than it looks
 
@@ -72,8 +72,17 @@ on 6,621 uncracked patches. Two things stand out:
 
 - **Leakage did not inflate the score measurably.** Val F1 moved 0.810 → 0.803, test F1 0.817 → 0.835. Patches
   of one photo seem to share less than expected, or the label noise dominates.
-- **The test split is small in photos** (about 30). Val and test differ by 0.03 F1, more than the change from
-  the re-split. A bootstrap interval over photos is next on the list (ROADMAP).
+- **The test split is small in photos** (32; val has 36). Resampling whole photos 1,000× (`scripts/bootstrap_f1.py`,
+  notebook 06) gives these 95% intervals:
+
+  | Split | Threshold | Precision | Recall | F1 |
+  |---|---|---|---|---|
+  | test | argmax | 0.906 [0.876, 0.932] | 0.775 [0.723, 0.836] | **0.835 [0.804, 0.870]** |
+  | val | argmax | 0.890 [0.861, 0.919] | 0.732 [0.688, 0.775] | 0.803 [0.773, 0.831] |
+  | test | 0.07 (high sensitivity) | 0.453 [0.399, 0.513] | 0.930 [0.904, 0.955] | 0.609 [0.557, 0.663] |
+
+  The intervals are about ±0.03 wide, so the val/test gap and the random-split score (0.817) are all within
+  photo-sampling noise. Model comparisons therefore need a paired test on the same photos (ROADMAP).
 
 ### Choosing the decision threshold
 
@@ -138,8 +147,8 @@ random-split weights; latency does not depend on the split, and v0.3 re-exports 
 
 ## Limitations
 
-- **Few test photos.** The per-photo test split has about 30 photos, so its F1 carries several points of
-  sampling noise (val 0.803 vs test 0.835). The random split's leakage is fixed
+- **Few test photos.** The per-photo test split has 32 photos, so its F1 has a 95% interval of about ±0.03
+  (0.804–0.870). The random split's leakage is fixed
   ([experiments 6–7](docs/EXPERIMENTS.md#6-source-photo-leakage-check-scriptscheck_splitpy)).
 - **No per-surface results yet.** The per-photo split tags decks, pavements and walls correctly; F1 per surface
   is on the roadmap.

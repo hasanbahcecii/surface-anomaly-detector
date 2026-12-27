@@ -59,8 +59,14 @@ All 230 source photos had patches in train, val and test (experiment 6). The ran
 comparing runs 1–5, but the README headline, thresholds and later models use `--group-by-source`. The split is
 by photo within each surface, not by label, because 225 photos have both labels. *Revisit if* a single test split
 of ~35 photos proves too noisy; then report a bootstrap interval over photos.
-*Result (experiment 7):* test F1 0.835, val F1 0.803. The gap shows the photo-level noise, so the bootstrap
-interval is added before v0.3 numbers are quoted.
+*Result (experiments 7–8):* test F1 0.835, 95% interval over photos 0.804–0.870; val F1 0.803. The gap is within
+photo-sampling noise.
+
+### D13 — Compare models with a paired bootstrap over photos (2026-12-27)
+A 32-photo test split pins F1 down to about ±0.03 (experiment 8), so a +0.01 val F1 rule on unpaired numbers
+cannot tell models apart. A new model is adopted only if, scored on the same val photos as the current model,
+the bootstrap interval of the F1 *difference* lies above 0. This replaces the +0.01 part of the yolo11n rule;
+the latency part stays.
 
 ## Advisor log
 
