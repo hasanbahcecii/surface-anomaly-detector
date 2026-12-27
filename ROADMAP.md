@@ -44,9 +44,11 @@ Order matters: renaming a surface group changes the seeded split, so fix the sur
 - [x] **Keep old results**: new data dir `data/processed_grouped`, new run `baseline_grouped`;
       `runs/baseline` stays untouched. The retrain notebook sets AdamW explicitly and asserts Ultralytics 8.4.210
 - [x] **Log the environment**: notebook 05 saves `pip freeze`, the manifest and the leakage report next to the run
-- [ ] Retrain the baseline overnight on Colab (notebook 05): evaluate, tune the threshold, error grids. Latency
+- [x] Retrain the baseline overnight on Colab (notebook 05): evaluate, tune the threshold, error grids. Latency
       does not depend on the split, so the v0.2 table stands; re-export ONNX from the new weights for v0.3
-- [ ] README reports both splits; the per-photo split becomes the headline
+- [x] README reports both splits; the per-photo split becomes the headline (test F1 0.835, val 0.803)
+- [ ] **Bootstrap interval over photos**: `evaluate.py --save-scores` writes per-patch scores; a CPU script
+      resamples test photos (1,000×) and reports the F1 interval. README headline gets the interval
 - [ ] Check whether the random split differs between sessions (experiment 5b, cause b): re-run it and compare with
       the November `split_manifest.csv`; fix the `mv` in notebooks 01–04 only after that, since it changes their split
 - [x] yolo11n-cls side run (notebook 04). **Adoption rule**, decided on val, not test: val F1 at least

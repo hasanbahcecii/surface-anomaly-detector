@@ -59,6 +59,8 @@ All 230 source photos had patches in train, val and test (experiment 6). The ran
 comparing runs 1–5, but the README headline, thresholds and later models use `--group-by-source`. The split is
 by photo within each surface, not by label, because 225 photos have both labels. *Revisit if* a single test split
 of ~35 photos proves too noisy; then report a bootstrap interval over photos.
+*Result (experiment 7):* test F1 0.835, val F1 0.803. The gap shows the photo-level noise, so the bootstrap
+interval is added before v0.3 numbers are quoted.
 
 ## Advisor log
 

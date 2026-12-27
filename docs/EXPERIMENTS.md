@@ -13,7 +13,7 @@ outputs live on Google Drive under `MyDrive/surface-anomaly-detector/runs/<name>
 | 5 | 2026-12-27 | `yolo11n_224` | yolo11n-cls backbone | 0.809 | 0.884 / 0.747 | 1,040 | rejected |
 | 5b | 2026-12-27 | `baseline` re-scored | same weights, today's Colab | 0.817 | 0.901 / 0.747 | 1,033 | — |
 | 6 | 2026-12-27 | leakage check | none (manifest analysis) | — | — | — | all 230 photos in every split |
-| 7 | — | `baseline_grouped` | per-photo split (notebook 05) | pending | | | |
+| 7 | 2026-12-27 | `baseline_grouped` | per-photo split (notebook 05) | **0.835** (val 0.803) | 0.906 / 0.775 | 1,318 | new headline |
 
 ## 1. Baseline — `baseline` (notebook 01)
 
@@ -129,5 +129,29 @@ First attempt (2026-12-27) stopped during training: `Walls/` had become `data/ra
 top-level folders as `deck` tagged the walls as decks (deck 31,758 = 13,620 + 18,138). The rule is gone; the
 notebook now unzips into a fresh folder that becomes `data/raw` (and re-downloads if an old `data/raw` lacks a
 surface folder), rebuilds the split on every run so a stale manifest is never checked, `prepare_data.py --group-by-source` exits if any image has no
-surface tag, and the notebook asserts deck 13,620 / pavement 24,334 / wall 18,138 and 230 photos. Expect about 32–35 test photos, so the test F1 will be noisier than before. Results
+surface tag, and the notebook asserts deck 13,620 / pavement 24,334 / wall 18,138 and 230 photos.
+
+Second attempt: data/raw rebuilt, counts and 230 photos asserted, 0 photos shared. Split: train 39,514, val 8,784,
+test 7,794 patches (1,173 cracked, 15.1%); about 30 test photos (the per-surface photo counts were not printed
+in that session and are in `runs/baseline_grouped/split_manifest.csv`). Same recipe as run 1, AdamW explicit.
+30 epochs in 1.95 h, best val top-1 0.946 (epoch 27). `pip_freeze.txt` saved next to the run.
+
+| Split | Val F1 (argmax) | Test P | Test R | Test F1 | Acc | Missed | False alarms | @90% val recall: thr / test R / P / false alarms |
+|---|---|---|---|---|---|---|---|---|
+| random (Nov) | — | 0.905 | 0.740 | 0.814 | 0.949 | 331 | 99 | 0.095 / 0.898 / 0.568 / 869 |
+| random (Dec) | 0.810 | 0.901 | 0.747 | 0.817 | 0.949 | 321 | 104 | 0.085 / 0.899 / 0.525 / 1,033 |
+| **per photo** | **0.803** | 0.906 | 0.775 | **0.835** | 0.954 | 264 | 94 | 0.070 / 0.930 / 0.453 / 1,318 |
+
+F1-optimal on val: t 0.340, val F1 0.809, test F1 0.827 (221 missed, 178 false alarms), below argmax on test.
+Cracked patches below P 0.5 / 0.1 / 0.01: 264 / 110 / 6 of 1,173 (random split v2 model: 26% / 10.5% / 6).
+
+Reading:
+- **No measurable inflation from the leakage.** Val F1 0.810 → 0.803 (−0.007), test 0.817 → 0.835 (+0.018).
+  The two test sets differ, so these are not paired comparisons.
+- **The per-photo val/test gap (0.032) is larger than the effect of the re-split.** With ~30 test photos, a
+  single split's F1 carries a few points of photo-level noise, and thresholds shift between photo sets (90% val
+  recall → 93% test recall). Next: a bootstrap interval over photos, using per-patch scores saved by
+  `evaluate.py`.
+- The share of very confident misses is unchanged (6 below 0.01), consistent with label noise (D7).
+ Expect about 32–35 test photos, so the test F1 will be noisier than before. Results
 pending.

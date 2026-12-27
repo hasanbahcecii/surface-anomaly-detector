@@ -6,14 +6,15 @@ inference, and (next) run as a sliding window over large surface photos to show 
 
 | | |
 |---|---|
-| **Cracked-class F1** (held-out test, 8,413 patches) | **0.814** (precision 0.905, recall 0.740) |
+| **Cracked-class F1**, test photos never seen in training (7,794 patches) | **0.835** (precision 0.906, recall 0.775); val 0.803 |
 | **Latency**, TensorRT FP16 on a T4 (batch 1) | **0.77 ms** per patch, 3× faster than PyTorch |
 | **Latency**, ONNX Runtime on 2 CPU cores | 4.8 ms per patch |
 | Training | 30 epochs, ~2 h on a free Colab T4 |
 
-> **Status:** v0.1 (dataset + baseline) and v0.2 (ONNX / TensorRT) are done. **The F1 above is optimistic:**
-> the random split puts patches of every source photo in train and test (v0.2.1 check). A per-photo retrain
-> (notebook 05) will replace the headline. Then v0.3, the sliding-window CLI. See [ROADMAP.md](ROADMAP.md).
+> **Status:** v0.1 (dataset + baseline), v0.2 (ONNX / TensorRT) and the v0.2.1 per-photo split are done. The
+> first split shared every source photo between train and test; on a split by photo the score did not drop
+> (0.835 vs 0.817), but val and test now differ by 0.03, so the headline is uncertain by a few points until a
+> confidence interval over photos is added. Next is v0.3, the sliding-window CLI. See [ROADMAP.md](ROADMAP.md).
 
 ## Why this is harder than it looks
 
@@ -54,32 +55,45 @@ Split 70 / 15 / 15, stratified by surface × label, seed 42. `scripts/prepare_da
 
 ### Baseline (yolov8n-cls, 224px, 30 epochs)
 
-| Model | Params | Cracked P | Cracked R | **Cracked F1** | Accuracy |
-|---|---|---|---|---|---|
-| Majority class ("never cracked") | – | – | 0.000 | 0.000 | 0.849 |
-| yolov8n-cls | 1.44M | 0.905 | 0.740 | **0.814** | 0.949 |
+SDNET2018's patches come from 230 photos. The first split was random per patch, so every photo had patches in
+train, val and test. The per-photo split (`prepare_data.py --group-by-source`, notebook 05) keeps each photo in
+one split; it is the headline from now on.
 
-The model finds 940 of the 1,271 cracked test patches and misses 331. It raises false alarms on 99 of the 7,142
-uncracked patches.
+| Model | Split | Val F1 | Cracked P | Cracked R | **Test F1** | Accuracy |
+|---|---|---|---|---|---|---|
+| Majority class ("never cracked") | – | – | – | 0.000 | 0.000 | 0.849 |
+| yolov8n-cls | random per patch (Nov) | – | 0.905 | 0.740 | 0.814 | 0.949 |
+| yolov8n-cls | random per patch (Dec re-score) | 0.810 | 0.901 | 0.747 | 0.817 | 0.949 |
+| yolov8n-cls | **per photo** | **0.803** | 0.906 | 0.775 | **0.835** | 0.954 |
+
+On the per-photo test split the model finds 909 of 1,173 cracked patches, misses 264 and raises 94 false alarms
+on 6,621 uncracked patches. Two things stand out:
+
+- **Leakage did not inflate the score measurably.** Val F1 moved 0.810 → 0.803, test F1 0.817 → 0.835. Patches
+  of one photo seem to share less than expected, or the label noise dominates.
+- **The test split is small in photos** (about 30). Val and test differ by 0.03 F1, more than the change from
+  the re-split. A bootstrap interval over photos is next on the list (ROADMAP).
 
 ### Choosing the decision threshold
 
-Thresholds on P(cracked) are chosen on **val** and reported on **test** (`scripts/tune_threshold.py`).
+Thresholds on P(cracked) are chosen on **val** and reported on **test** (`scripts/tune_threshold.py`). Per-photo
+split:
 
-| Operating point | Threshold | P | R | F1 | Missed cracks | False alarms |
-|---|---|---|---|---|---|---|
-| Argmax (default) | 0.500 | 0.905 | 0.740 | 0.814 | 331 | 99 |
-| F1-optimal | 0.465 | 0.894 | 0.748 | 0.815 | 320 | 113 |
-| High sensitivity (val recall ≥ 0.90) | 0.095 | 0.568 | 0.898 | 0.696 | 130 | 869 |
+| Operating point | Threshold | Val F1 | P | R | F1 | Missed cracks | False alarms |
+|---|---|---|---|---|---|---|---|
+| Argmax (default) | 0.500 | 0.803 | 0.906 | 0.775 | 0.835 | 264 | 94 |
+| F1-optimal (on val) | 0.340 | 0.809 | 0.842 | 0.812 | 0.827 | 221 | 178 |
+| High sensitivity (val recall ≥ 0.90) | 0.070 | 0.613 | 0.453 | 0.930 | 0.609 | 82 | 1,318 |
 
-Reaching 90% recall cuts missed cracks from 331 to 130 but raises false alarms ~9×. Argmax stays the default.
-The high-sensitivity point will be an opt-in profile in the CLI.
+The val-optimal threshold is worse than argmax on test, and the threshold tuned for 90% val recall gives 93% test
+recall: thresholds do not carry over exactly between unseen photos. Argmax stays the default; the
+high-sensitivity point (14× the false alarms) will be an opt-in profile in the CLI.
 
 ### Trying to buy recall from the model (rejected)
 
 We retrained at the native 256px with the cracked train patches doubled. This moved the operating point (+25
 cracks found, +68 false alarms) but lowered F1 at every threshold: 0.803 vs 0.814, and 1,055 vs 869 false alarms
-at 90% recall. Details: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+at 90% recall (random split). A YOLO11n backbone did not help either (val F1 0.806 vs 0.810). Details: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
 ### Label noise caps the score
 
@@ -94,14 +108,15 @@ labelling problems:
 |---|---|
 | ![missed](docs/v2_missed_cracks.png) | ![false alarms](docs/v2_false_alarms.png) |
 
-This suggests F1 around 0.81 is near what this data can measure. That is a hypothesis until a relabelled sample
+This suggests F1 in the low 0.80s is near what this data can measure. That is a hypothesis until a relabelled sample
 puts a number on the noise, but it is enough to stop model tuning for now.
 
 ### Inference speed
 
 Models are exported with `scripts/export.py` and timed with `scripts/benchmark.py` (notebook 03). Batch 1, imgsz
 224, median over 500 test patches (200 on CPU). *Model* is the network call alone; *end to end* also includes
-image loading and preprocessing. Accuracy is re-measured on the full test split for each backend.
+image loading and preprocessing. Accuracy is re-measured on the full test split for each backend. These are the
+random-split weights; latency does not depend on the split, and v0.3 re-exports the per-photo model.
 
 | Backend | Device | Precision | Size | Model ms (p95) | End-to-end ms | Cracked F1 | Same answer as PyTorch |
 |---|---|---|---|---|---|---|---|
@@ -122,11 +137,11 @@ image loading and preprocessing. Accuracy is re-measured on the full test split 
 
 ## Limitations
 
-- **Source-photo leakage (confirmed).** SDNET2018 has 230 source photos, and the random split puts patches of
-  all 230 in train, val and test. Every number above comes from photos the model trained on. Notebook 05 retrains
-  on a per-photo split ([experiment 6](docs/EXPERIMENTS.md#6-source-photo-leakage-check-scriptscheck_splitpy)).
-- **Surface tags.** In the random split the 13,620 deck patches are tagged `unknown`, so per-surface results are
-  not reported. The per-photo split tags them `deck`.
+- **Few test photos.** The per-photo test split has about 30 photos, so its F1 carries several points of
+  sampling noise (val 0.803 vs test 0.835). The random split's leakage is fixed
+  ([experiments 6–7](docs/EXPERIMENTS.md#6-source-photo-leakage-check-scriptscheck_splitpy)).
+- **No per-surface results yet.** The per-photo split tags decks, pavements and walls correctly; F1 per surface
+  is on the roadmap.
 - **Scale.** The model only knows SDNET's camera distance; photos taken much closer or farther need resizing.
 - **Latency is from a T4**, not a Jetson. The numbers show relative gains, not absolute edge latency.
 
@@ -140,7 +155,7 @@ scripts/tune_threshold.py  pick the cracked-class threshold on val, report on te
 scripts/show_errors.py     image grids of the most confident missed cracks / false alarms
 scripts/export.py          checkpoint -> ONNX (FP32) / TensorRT engine (FP16)
 scripts/benchmark.py       latency + accuracy per backend (PyTorch, ONNX Runtime, TensorRT)
-notebooks/                 Colab notebooks 01-04
+notebooks/                 Colab notebooks 01-05
 docs/                      experiment log, decisions, reproduction guide, error grids
 data/                      (gitignored) raw + processed data
 ```
