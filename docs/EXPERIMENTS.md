@@ -1,0 +1,69 @@
+# Experiment log
+
+Every run here used the same seed-42 split (test: 8,413 patches, 1,271 cracked) unless noted. Runs and their
+outputs live on Google Drive under `MyDrive/surface-anomaly-detector/runs/<name>/`. Metrics are for the
+**cracked** class on the **test** split. Thresholds are always chosen on val.
+
+| # | Date | Run | Change vs baseline | F1 (argmax) | P / R | False alarms @ 90% recall | Verdict |
+|---|---|---|---|---|---|---|---|
+| 1 | 2026-11-11 | `baseline` | — (yolov8n-cls, 224px) | **0.814** | 0.905 / 0.740 | 869 | default model |
+| 2 | 2026-11-11 | threshold sweep | threshold only | 0.815 (t=0.465) | 0.894 / 0.748 | — | argmax kept |
+| 3 | 2026-12-26 | `v2_256_os2` | 256px + cracked ×2 in train | 0.803 | 0.852 / 0.759 | 1,055 | rejected |
+| 4 | 2026-12-27 | export + benchmark | ONNX FP32, TensorRT FP16 | 0.8172 / 0.8167 | — | — | adopted for v0.3 |
+| 5 | 2026-12-27 | `yolo11n_224` | yolo11n-cls backbone | running | | | |
+
+## 1. Baseline — `baseline` (notebook 01)
+
+- yolov8n-cls (1.44M params) pretrained on ImageNet, 30 epochs, imgsz 224, batch 128, AdamW lr 0.001667
+  (chosen by Ultralytics 8.4.210 `optimizer=auto`), Colab T4, 2.07 h. Val top-1 0.947, no early stop.
+- Test: accuracy 0.949; cracked P 0.905, R 0.740, F1 0.814. Confusion: 940 found, 331 missed, 99 false alarms.
+- Majority-class reference: accuracy 0.849 with F1 0. Accuracy alone says little on this data.
+
+## 2. Threshold sweep (`scripts/tune_threshold.py`)
+
+| Point | Threshold | P | R | F1 | Missed | False alarms |
+|---|---|---|---|---|---|---|
+| Argmax | 0.500 | 0.905 | 0.740 | 0.814 | 331 | 99 |
+| F1-optimal | 0.465 | 0.894 | 0.748 | 0.815 | 320 | 113 |
+| Val recall ≥ 0.90 | 0.095 | 0.568 | 0.898 | 0.696 | 130 | 869 |
+
+Val and test agree closely. 26% of cracked patches (331) score below 0.5 and 10.5% (134) below 0.1, so recall
+bought by the threshold is expensive (~9× false alarms). Argmax stays the default; the high-recall point becomes an opt-in profile.
+
+## 3. 256px + cracked oversampling — `v2_256_os2` (notebook 02)
+
+- Hypothesis: native 256px keeps hairline cracks; doubling cracked train patches (ratio 0.15 → 0.26) pushes
+  recall.
+- Same optimizer (pinned explicitly after Ultralytics 8.4.260 changed `auto` to MuSGD lr 0.01), seed, epochs.
+  2.59 h, val top-1 0.942.
+- Test at argmax: P 0.852, R 0.759, F1 0.803 (+25 cracks found, +68 false alarms). F1-optimal 0.804. At 90%
+  recall: 1,055 false alarms vs 869.
+- Result: the operating point moved, but cracks are not ranked better. **Rejected.**
+
+### Error review (same run, `scripts/show_errors.py`)
+
+Of the v2 model's 32 most confident misses (P(cracked) < 0.03), most show no visible crack (plain texture, pores, spalling).
+Many of the most confident false alarms (P > 0.92) show an obvious crack. This suggests label noise limits the score (a hypothesis until a relabelled sample measures it), so more model
+tuning is not worth it now. Only 6 of 1,271 cracked patches score below 0.01. Grids: `docs/v2_*.png`.
+
+## 4. Export and benchmark (notebook 03)
+
+Baseline weights, imgsz 224, batch 1, median over 500 patches (200 on CPU). Ultralytics 8.4.210, torch 2.14.1,
+ONNX Runtime 1.30, TensorRT 11.5.
+
+| Backend | Device | Model ms | End-to-end ms | F1 | Agreement with PyTorch |
+|---|---|---|---|---|---|
+| PyTorch FP32 | T4 | 2.31 | 5.50 | 0.8172 | — |
+| ONNX Runtime FP32 (CUDA) | T4 | 1.95 | 4.42 | 0.8172 | 100% |
+| TensorRT FP16 | T4 | 0.77 | 3.23 | 0.8167 | 99.99% |
+| PyTorch FP32 | Colab CPU (2 vCPU) | 9.02 | 11.43 | 0.8172 | — |
+| ONNX Runtime FP32 | Colab CPU (2 vCPU) | 4.80 | 7.96 | 0.8172 | 100% |
+
+Open point: the baseline scores 0.8172 here against 0.8139 in November with the same weights and split.
+Ultralytics and torch versions match; Python went from 3.13.16 to 3.13.18, and image-library versions were not
+logged, so the cause is unknown. Run 5 re-scores the baseline in today's environment to show whether 0.8172 is
+stable. From v0.2.1 on, every run saves `pip freeze` next to its metrics.
+
+## 5. YOLO11n backbone — `yolo11n_224` (notebook 04)
+
+Same recipe as run 1 with `yolo11n-cls.pt` (1.53M params). Started 2026-12-27; results pending.

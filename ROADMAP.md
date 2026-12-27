@@ -1,35 +1,100 @@
 # Roadmap
 
-## v0.1 — Dataset + Baseline
-- [x] SDNET2018 download (Kaggle, via Colab) — 56,092 patches
-- [x] train/val/test split (70/15/15, stratified) — `scripts/prepare_data.py`
-- [x] YOLOv8n-cls fine-tune (Google Colab, T4, 30 epochs)
-- [x] Target: **cracked-class F1 > 0.75** on test — achieved **0.814** (P 0.905 / R 0.740)
-      (SDNET2018 has no boxes, so mAP@0.5 is not measurable; F1 replaces it)
-- [x] First commit: data prep script + notebook
-- [x] Tune decision threshold — `scripts/tune_threshold.py`; recall 0.90 costs ~9× false alarms (see README)
-- [x] 256px input + cracked oversampling ×2 (notebook 02) — rejected: F1 0.803 vs 0.814, 1,055 vs 869 false alarms
-      at 90% recall; it shifts the operating point but does not rank cracks better (see README)
-- [x] Inspect errors for label noise: most confident misses show no crack and many confident false alarms show
-      one (README "Label noise caps the score"). Model work stops; baseline goes to v0.2
-- [ ] yolo11n-cls side run (notebook 04, same recipe; also re-scores the baseline in one session). Optional later: fix surface inference for the patches tagged `unknown`
+Goal: a construction-tech portfolio project ready to publish. A small crack classifier is trained on SDNET2018,
+optimized for edge inference, and run as a sliding window over large surface photos to show where the cracks are.
 
-## v0.2 — Model Optimization
-- [x] ONNX export — `scripts/export.py`, notebook 03
-- [x] TensorRT FP16 conversion — 3× faster than PyTorch on a T4, 1 of 8,413 test predictions changes
-- [x] Inference benchmark — no Jetson TX2 available: Colab T4 GPU + Colab CPU (`scripts/benchmark.py`)
-- [x] Latency table: PyTorch vs ONNX vs TRT, with accuracy parity on the test split (README)
+Rules for every phase:
+- Training and GPU work run on Google Colab (no local GPU).
+- Every number in the README comes from a script in this repo.
+- Experiments are logged in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) and decisions in
+  [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## v0.1 — Dataset + Baseline ✅
+- [x] SDNET2018 download (Kaggle, via Colab): 56,092 patches
+- [x] train/val/test split (70/15/15, stratified by surface × label, seed 42): `scripts/prepare_data.py`
+- [x] YOLOv8n-cls fine-tune (Colab T4, 30 epochs, ~2.1 h)
+- [x] Target **cracked-class F1 > 0.75** on test: achieved **0.814** (P 0.905 / R 0.740).
+      SDNET2018 has no boxes, so mAP@0.5 (the original target) can't be measured; cracked-class F1 replaces it
+- [x] Decision threshold tuned on val (`scripts/tune_threshold.py`): 90% recall costs ~9× false alarms
+- [x] 256px input + cracked oversampling ×2 (notebook 02): rejected, F1 0.803 vs 0.814
+- [x] Error review: most confident mistakes are label noise, so model tuning stops here
+
+## v0.2 — Model Optimization ✅
+- [x] ONNX export (`scripts/export.py`, notebook 03)
+- [x] TensorRT FP16: 3× faster than PyTorch on a T4; 1 of 8,413 test predictions changes
+- [x] Benchmark on Colab T4 + Colab CPU (`scripts/benchmark.py`). No Jetson TX2 was available, so we used the
+      planned fallback
+- [x] Latency table PyTorch vs ONNX vs TensorRT, with accuracy checked on the full test split (README)
+
+## v0.2.1 — Evaluation integrity (next, before v0.3)
+
+Patch names look like `<source photo>-<patch>` (e.g. `7050-1`, `7050-3`), and the split is random per patch. If
+that reading is right, neighbouring patches of the same photo sit in both train and test, and the test F1 is
+optimistic. Separately, part of the data gets the surface tag `unknown`, likely the deck patches, which the
+Kaggle mirror keeps in top-level `Cracked/` and `Non-cracked/` folders.
+
+Order matters: renaming a surface group changes the seeded split, so fix the surface tags first and re-split once.
+
+- [ ] **Check** from `split_manifest.csv` on Drive (pandas, CPU): which source folders get `unknown`, and how many
+      (surface, photo ID) keys appear in more than one split
+- [ ] **Fix surface tags** in `prepare_data.py` so no patch is `unknown`
+- [ ] **Group split**: `--group-by-source` puts all patches of a (surface, photo ID) in one split, still stratified
+      by surface × label; the script asserts that no key is shared between splits
+- [ ] **Keep old results**: new data dir `data/processed_grouped`, new run `baseline_grouped`, new export dir;
+      `runs/baseline` stays untouched. The retrain notebook sets AdamW explicitly and asserts Ultralytics 8.4.210
+- [ ] **Log the environment**: every run saves `pip freeze` next to its metrics
+- [ ] Retrain the baseline overnight on Colab, re-run `tune_threshold.py` and `benchmark.py` (accuracy part)
+- [ ] README reports both splits; the per-photo split becomes the headline
+- [ ] yolo11n-cls side run (notebook 04, running). **Adoption rule**, decided on val, not test: val F1 at least
+      0.01 above the baseline's, and batch-1 latency from `benchmark.py` within 20% on T4 and CPU. Otherwise
+      it is logged as tried and the baseline stays
+
+Done when: no (surface, photo ID) key is in two splits (asserted by the script), no patch is `unknown`, and the
+README headline F1 comes from that split.
 
 ## v0.3 — Inference Pipeline
-- [ ] CLI: `python detect.py --input image/video`
-- [ ] Sliding window over large surfaces → crack heatmap / boxes
-- [ ] Save annotated output
+
+`python detect.py --input <image | folder | video> --weights best.{pt,onnx,engine}`
+
+- [ ] **Tiling**: cut the input into 256×256 tiles (the SDNET patch size) with stride 128 and pad the borders.
+      Flags: `--tile`, `--stride`, and `--scale`, which resizes the image first so its scale matches SDNET's
+      camera distance (the only scale the model knows)
+- [ ] **Batched inference**: run each image's tiles in batches. This means re-exporting ONNX/TensorRT with a
+      dynamic or fixed batch size (today's exports are batch 1), and it also attacks the preprocessing bottleneck
+      found in v0.2
+- [ ] **Any backend**: `.pt`, `.onnx`, `.engine` through the same Ultralytics loader
+- [ ] **Outputs**: a heatmap overlay (P(cracked) per tile, averaged where tiles overlap), boxes around connected
+      flagged regions, and a JSON report (tile scores, flagged area %, backend, timings)
+- [ ] **Threshold profiles**: `--threshold` defaults to 0.5 (argmax). `--profile sensitive` uses the high-recall
+      threshold tuned on val, read from `threshold.json`
+- [ ] **Video**: every Nth frame (`--every`), annotated MP4 out
+- [ ] **Demo images**: large concrete photos under a licence that allows publishing (your own phone photos are the
+      simplest), stored under `assets/` if they are small enough
+- [ ] Throughput table: tiles/s and seconds per 12 MP photo, per backend (Colab T4 and CPU)
+
+Done when:
+- one command turns a phone photo of a cracked wall into an overlay image and a JSON report, on CPU with ONNX and
+  on GPU with TensorRT;
+- unit tests show tile coordinates and stitching are exact (a synthetic image with a known crack position gets
+  its high scores in the right tiles);
+- ONNX and TensorRT tile scores match PyTorch within 0.01 on the demo photos;
+- on 3–5 hand-marked photos, the flagged tiles cover the marked cracks (reported as tile-level recall and
+  precision, with the photos in `assets/`).
 
 ## v0.4 — Polish + Portfolio
-- [ ] Modular code (`src/` layout)
-- [ ] Unit tests (pytest)
-- [ ] README: problem, dataset, results, demo GIF
-- [ ] GitHub Actions: lint + test CI
-- [ ] Model weights → Hugging Face Hub or GitHub release
+- [ ] `src/crackdet/` package (data, metrics, threshold, tiling, backends, cli); `scripts/` become thin wrappers
+- [ ] pytest on CPU with synthetic images, no dataset needed: split logic, threshold selection, tiling and
+      stitching, metrics, ONNX ↔ PyTorch parity on a tiny model
+- [ ] Lint with ruff; GitHub Actions runs lint + tests on CPU for every push
+- [ ] README: demo GIF at the top, results, limitations, how to reproduce
+- [ ] Weights as a GitHub Release (`best.pt`, `best.onnx`, and `threshold.json` for the `sensitive` profile;
+      TensorRT engines are tied to one GPU, so they are not shipped), optionally with a Hugging Face model card
+- [ ] LICENSE for the code (owner's choice) and a note on SDNET2018's terms for the data and weights
 
-**DONE:** publishable portfolio project with a ConTech narrative.
+**DONE:** a stranger can open the repo, see the demo, read honest numbers, and reproduce them on free Colab.
+
+## Later / optional
+- Report F1 per surface (deck / pavement / wall), once v0.2.1 has fixed the surface tags
+- Relabel a sample of the confident errors to measure the label-noise rate
+- Pixel-level crack segmentation (needs a dataset with masks, e.g. CrackForest / DeepCrack)
+- Benchmark on a real edge device (Jetson Orin Nano)

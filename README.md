@@ -1,105 +1,105 @@
 # surface-anomaly-detector
 
 Crack detection on concrete surfaces (bridge decks, pavements, walls) for construction-tech inspection workflows.
-A lightweight YOLOv8-nano model is trained on SDNET2018, optimized for edge inference (ONNX / TensorRT), and run as a
-sliding window over large surface images to localize cracks.
+A 1.4M-parameter YOLOv8-nano classifier is trained on SDNET2018, exported to ONNX and TensorRT for edge
+inference, and (next) run as a sliding window over large surface photos to show where the cracks are.
 
-> Status: **v0.1 — dataset + baseline** done; next up v0.2 (ONNX / TensorRT). See [ROADMAP.md](ROADMAP.md).
+| | |
+|---|---|
+| **Cracked-class F1** (held-out test, 8,413 patches) | **0.814** (precision 0.905, recall 0.740) |
+| **Latency**, TensorRT FP16 on a T4 (batch 1) | **0.77 ms** per patch, 3× faster than PyTorch |
+| **Latency**, ONNX Runtime on 2 CPU cores | 4.8 ms per patch |
+| Training | 30 epochs, ~2 h on a free Colab T4 |
+
+> **Status:** v0.1 (dataset + baseline) and v0.2 (ONNX / TensorRT) are done. Next is v0.2.1, which checks the
+> split for source-photo leakage, then v0.3, the sliding-window CLI. See [ROADMAP.md](ROADMAP.md).
+
+## Why this is harder than it looks
+
+- **No boxes.** SDNET2018 labels whole 256×256 patches as cracked or uncracked. So the model is a patch
+  classifier and the target is cracked-class F1 instead of mAP. Tiling will provide localization (v0.3).
+- **Imbalanced.** Only 15% of patches are cracked; a model that never says "cracked" is 85% accurate. Accuracy is
+  reported, but cracked-class F1 is the headline.
+- **Noisy labels.** Many of the model's most confident mistakes are labelling errors (see below). This caps the
+  score any model can reach on this data.
+
+## Quick start
+
+All training and GPU work runs on Google Colab (free T4). To run a notebook:
+
+1. Open it and set **Runtime → T4 GPU**.
+2. Add your Kaggle key as the Colab secrets `KAGGLE_USERNAME` and `KAGGLE_KEY`.
+3. Choose **Run all**.
+
+| Notebook | Purpose |
+|---|---|
+| [`01_train_baseline_colab`](notebooks/01_train_baseline_colab.ipynb) | download, split, train, evaluate, tune threshold |
+| [`02_improve_recall_colab`](notebooks/02_improve_recall_colab.ipynb) | 256px + oversampling experiment, error grids |
+| [`03_export_benchmark_colab`](notebooks/03_export_benchmark_colab.ipynb) | ONNX / TensorRT export and latency benchmark |
+| [`04_yolo11n_colab`](notebooks/04_yolo11n_colab.ipynb) | YOLO11n backbone comparison |
+
+Step-by-step instructions, Drive layout and troubleshooting: [docs/REPRODUCE.md](docs/REPRODUCE.md).
 
 ## Dataset
 
-[SDNET2018](https://digitalcommons.usu.edu/all_datasets/48/) — ~56k 256×256 concrete patches labeled cracked / uncracked,
-across three surface types. It is **image-level labeled** (no bounding boxes), so the baseline is a patch classifier
-(`yolov8n-cls`); localization comes from the sliding-window pipeline in v0.3.
+[SDNET2018](https://digitalcommons.usu.edu/all_datasets/48/): 56,092 concrete patches of 256×256 px from bridge
+decks, walls and pavements, labelled cracked / uncracked. The notebook downloads it from the Kaggle mirror.
 
-Split: 70 / 15 / 15, stratified by surface × label, seed 42 (`data/processed/split_manifest.csv`).
-
-## Training (Google Colab)
-
-All training runs on Colab — open [`notebooks/01_train_baseline_colab.ipynb`](notebooks/01_train_baseline_colab.ipynb)
-(baseline) or [`notebooks/02_improve_recall_colab.ipynb`](notebooks/02_improve_recall_colab.ipynb) (v2: 256px + cracked oversampling); export and latency benchmark: [`notebooks/03_export_benchmark_colab.ipynb`](notebooks/03_export_benchmark_colab.ipynb); YOLO11n side run: [`notebooks/04_yolo11n_colab.ipynb`](notebooks/04_yolo11n_colab.ipynb),
-set the runtime to T4 GPU, add `KAGGLE_USERNAME` / `KAGGLE_KEY` as Colab secrets, and run all cells.
-
-## Repo layout
-
-```
-scripts/prepare_data.py   SDNET2018 -> YOLO-cls train/val/test folders
-scripts/evaluate.py       per-class precision / recall / F1 on a split (optional --threshold)
-scripts/tune_threshold.py pick the cracked-class threshold on val, report on test
-scripts/show_errors.py    image grids of the worst missed cracks / false alarms
-scripts/export.py         checkpoint -> ONNX (FP32) / TensorRT engine (FP16)
-scripts/benchmark.py      latency + accuracy per backend (PyTorch, ONNX Runtime, TensorRT)
-notebooks/                Colab notebooks
-data/                     (gitignored) raw + processed data
-```
+Split 70 / 15 / 15, stratified by surface × label, seed 42. `scripts/prepare_data.py` makes the split and writes
+`split_manifest.csv`. Each split is 15.1% cracked.
 
 ## Results
 
-Held-out test split (8,413 patches, 15.1% cracked). Trained 30 epochs on a Colab T4 (~2.1 h), imgsz 224.
+### Baseline (yolov8n-cls, 224px, 30 epochs)
 
-| Model | Params | Cracked P | Cracked R | **Cracked F1** | Top-1 acc |
+| Model | Params | Cracked P | Cracked R | **Cracked F1** | Accuracy |
 |---|---|---|---|---|---|
 | Majority class ("never cracked") | – | – | 0.000 | 0.000 | 0.849 |
-| yolov8n-cls baseline | 1.44M | 0.905 | 0.740 | **0.814** | 0.949 |
+| yolov8n-cls | 1.44M | 0.905 | 0.740 | **0.814** | 0.949 |
 
-Confusion matrix (rows = true, cols = predicted):
+The model finds 940 of the 1,271 cracked test patches and misses 331. It raises false alarms on 99 of the 7,142
+uncracked patches.
 
-|  | cracked | uncracked |
-|---|---|---|
-| **cracked** | 940 | 331 |
-| **uncracked** | 99 | 7,043 |
-
-### Decision threshold
+### Choosing the decision threshold
 
 Thresholds on P(cracked) are chosen on **val** and reported on **test** (`scripts/tune_threshold.py`).
-Val and test agree closely, so the chosen points generalize.
 
-| Operating point | Threshold | Test P | Test R | Test F1 | Missed cracks | False alarms |
+| Operating point | Threshold | P | R | F1 | Missed cracks | False alarms |
 |---|---|---|---|---|---|---|
 | Argmax (default) | 0.500 | 0.905 | 0.740 | 0.814 | 331 | 99 |
 | F1-optimal | 0.465 | 0.894 | 0.748 | 0.815 | 320 | 113 |
 | High sensitivity (val recall ≥ 0.90) | 0.095 | 0.568 | 0.898 | 0.696 | 130 | 869 |
 
-Takeaway: a threshold alone can't buy recall cheaply. Reaching 90% recall cuts missed cracks from 331 to 130 but
-raises false alarms ~9× (99 → 869), because a quarter of the cracked patches get very low scores. Recall has to come
-from the model itself (see roadmap), not the threshold.
+Reaching 90% recall cuts missed cracks from 331 to 130 but raises false alarms ~9×. Argmax stays the default.
+The high-sensitivity point will be an opt-in profile in the CLI.
 
-### Experiment: 256px input + cracked oversampling (rejected)
+### Trying to buy recall from the model (rejected)
 
-Notebook 02 retrained the same model at its native 256px with cracked train patches duplicated ×2 (train crack
-ratio 0.15 → 0.26); optimizer, seed and epochs unchanged. Same test split:
-
-| Run | Argmax P | Argmax R | Argmax F1 | F1-opt F1 | Missed @ R≈0.90 | False alarms @ R≈0.90 |
-|---|---|---|---|---|---|---|
-| Baseline (224px) | 0.905 | 0.740 | **0.814** | **0.815** | 130 | **869** |
-| v2 (256px, oversample ×2) | 0.852 | 0.759 | 0.803 | 0.804 | 128 | 1,055 |
-
-Oversampling only moved the default operating point (+25 cracks found, +68 false alarms at argmax); it did not make
-the model rank cracks better: F1 is lower at every threshold and 90% recall costs more false alarms. The baseline
-stays the default model.
+We retrained at the native 256px with the cracked train patches doubled. This moved the operating point (+25
+cracks found, +68 false alarms) but lowered F1 at every threshold: 0.803 vs 0.814, and 1,055 vs 869 false alarms
+at 90% recall. Details: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
 ### Label noise caps the score
 
-The test errors the model is most sure about (`scripts/show_errors.py`, v2 run) are mostly labelling problems, not
-model misses:
+The most confident test errors of the v2 model (experiment 3; the baseline's grids look alike) are mostly
+labelling problems:
 
-- **Missed cracks** (labelled cracked, P(cracked) < 0.03): most show no visible crack, only plain texture, pores,
-  holes or spalling. A few have faint hairlines.
+- **Missed cracks** (labelled cracked, P(cracked) < 0.03): most show no visible crack, only texture, pores or
+  spalling.
 - **False alarms** (labelled uncracked, P(cracked) > 0.92): many show an obvious crack.
 
 | Missed cracks (lowest P) | False alarms (highest P) |
 |---|---|
 | ![missed](docs/v2_missed_cracks.png) | ![false alarms](docs/v2_false_alarms.png) |
 
-So part of the remaining error is label noise in SDNET2018 and F1 around 0.81 is close to what this data lets us
-measure. A bigger backbone would mostly learn the same noise, so model work stops here and the baseline goes on to
-v0.2.
+This suggests F1 around 0.81 is near what this data can measure. That is a hypothesis until a relabelled sample
+puts a number on the noise, but it is enough to stop model tuning for now.
 
-## Inference speed (v0.2)
+### Inference speed
 
-The baseline exported with `scripts/export.py` and timed with `scripts/benchmark.py` (notebook 03) on Colab.
-Batch 1, imgsz 224, median over 500 test patches (200 on CPU). *Model* is the network call alone; *end to end*
-adds image loading and preprocessing. Accuracy was re-measured on the full test split for every backend.
+Models are exported with `scripts/export.py` and timed with `scripts/benchmark.py` (notebook 03). Batch 1, imgsz
+224, median over 500 test patches (200 on CPU). *Model* is the network call alone; *end to end* also includes
+image loading and preprocessing. Accuracy is re-measured on the full test split for each backend.
 
 | Backend | Device | Precision | Size | Model ms (p95) | End-to-end ms | Cracked F1 | Same answer as PyTorch |
 |---|---|---|---|---|---|---|---|
@@ -109,10 +109,40 @@ adds image loading and preprocessing. Accuracy was re-measured on the full test 
 | PyTorch | Xeon 2.0 GHz, 2 vCPU | FP32 | 3.0 MB | 9.02 (14.30) | 11.43 | 0.8172 | – |
 | ONNX Runtime | Xeon 2.0 GHz, 2 vCPU | FP32 | 5.8 MB | 4.80 (5.71) | 7.96 | 0.8172 | 100% |
 
-- TensorRT FP16 runs the model **3× faster** than PyTorch on the T4 at no measurable accuracy cost. On CPU, ONNX
-  Runtime is ~1.9× faster than PyTorch.
-- With TensorRT the bottleneck moves to image loading and preprocessing (~2.5 ms of the 3.2 ms), which the v0.3
-  pipeline should batch or move to the GPU.
-- No Jetson TX2 was available; the engine is specific to the T4 and TensorRT 11.5 it was built with.
-- F1 here is 0.8172 against 0.8139 in the table above for the same weights and split. The earlier figure was
-  measured in a November Colab session; notebook 04 re-scores the baseline alongside the next run to pin this down.
+- TensorRT FP16 runs the model 3× faster than PyTorch with no measurable accuracy cost. On CPU, ONNX Runtime is
+  ~1.9× faster than PyTorch.
+- With TensorRT, image loading and preprocessing take ~2.5 of the 3.2 ms. The v0.3 pipeline will batch tiles to
+  reduce this.
+- Here the baseline scores F1 0.8172; in the November run it scored 0.8139, with the same weights and split.
+  Ultralytics and torch versions match, but other library versions were not logged, so the cause is unknown.
+  Notebook 04 re-scores the baseline in today's environment, and later runs log `pip freeze`.
+
+## Limitations
+
+- **Possible source-photo leakage.** Patch names suggest several patches per source photo, and the split is
+  random per patch, so the test F1 may be optimistic. This is the next check (ROADMAP v0.2.1).
+- **Surface tags.** Some patches (likely the bridge decks) are tagged `unknown`, so per-surface results are not
+  reported yet. Also fixed in v0.2.1.
+- **Scale.** The model only knows SDNET's camera distance; photos taken much closer or farther need resizing.
+- **Latency is from a T4**, not a Jetson. The numbers show relative gains, not absolute edge latency.
+
+## Repo layout
+
+```
+scripts/prepare_data.py    SDNET2018 -> train/val/test folders (+ split_manifest.csv)
+scripts/evaluate.py        per-class precision / recall / F1 on a split (optional --threshold)
+scripts/tune_threshold.py  pick the cracked-class threshold on val, report on test
+scripts/show_errors.py     image grids of the most confident missed cracks / false alarms
+scripts/export.py          checkpoint -> ONNX (FP32) / TensorRT engine (FP16)
+scripts/benchmark.py       latency + accuracy per backend (PyTorch, ONNX Runtime, TensorRT)
+notebooks/                 Colab notebooks 01-04
+docs/                      experiment log, decisions, reproduction guide, error grids
+data/                      (gitignored) raw + processed data
+```
+
+## Documentation
+
+- [ROADMAP.md](ROADMAP.md): phases, acceptance criteria, what's next
+- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md): every run with its settings and numbers
+- [docs/DECISIONS.md](docs/DECISIONS.md): why the project is built the way it is
+- [docs/REPRODUCE.md](docs/REPRODUCE.md): running the notebooks, Drive layout, troubleshooting

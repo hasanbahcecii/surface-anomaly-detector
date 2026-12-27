@@ -1,0 +1,66 @@
+# Decisions
+
+Short records of choices that shape the project, newest last. Each states what was decided, why, and what would
+change it.
+
+### D1 — Patch classifier, F1 instead of mAP (2026-11-10)
+SDNET2018 labels whole 256×256 patches; it has no boxes. A detector can't be trained or scored on it, so the
+model is `yolov8n-cls` and the target is cracked-class F1 > 0.75 (replacing mAP@0.5 > 0.75). Localization comes
+from tiling in v0.3. *Revisit if* a dataset with boxes or masks is added.
+
+### D2 — YOLOv8-nano (2026-11-10)
+The roadmap specified it. It is small (1.44M params), exports cleanly to ONNX/TensorRT through Ultralytics, and
+trains in ~2 h on a free T4. *Revisit with* the yolo11n-cls side run (experiment 5).
+
+### D3 — Train only on Colab (2026-11-10)
+Project owner's constraint: no local GPU. Every training, export and GPU benchmark runs in a notebook; local
+machines only run CPU smoke tests. Checkpoints go to Google Drive so a disconnect can be resumed.
+
+### D4 — Pin Ultralytics 8.4.210 and the optimizer (2026-12-26)
+Ultralytics 8.4.260 changed `optimizer=auto` from AdamW lr 0.001667 to MuSGD lr 0.01, which would have made
+runs incomparable. `requirements.txt` pins 8.4.210. Notebooks 02 and 04 set AdamW explicitly and assert the
+version. Notebook 01 still uses `optimizer=auto`, which resolves to the same AdamW settings on 8.4.210; it gets the
+explicit settings before the v0.2.1 retrain.
+
+### D5 — Default threshold: argmax (0.5) (2026-12-26)
+The F1-optimal threshold (0.465) is no better than argmax. The high-recall point (0.095, recall 0.90) costs ~9×
+false alarms. v0.3 defaults to 0.5 and offers the high-recall point as an opt-in `sensitive` profile.
+Note: `threshold.json` on Drive marks 0.095 as "chosen" because `--policy recall` is the script default; the
+pipeline does not read that field as its default.
+
+### D6 — Reject 256px + oversampling (2026-12-26)
+Lower F1 at every threshold and more false alarms at 90% recall (experiment 3). The baseline stays the default.
+
+### D7 — Stop model tuning; label noise is the limit (2026-12-26)
+The most confident errors are mostly mislabelled patches (experiment 3, error review). Larger models would learn
+the same noise. Effort moves to optimization and the pipeline. *Revisit if* the per-photo split (v0.2.1) changes
+the picture, or yolo11n is clearly better.
+
+### D8 — Benchmark on Colab T4/CPU instead of a Jetson TX2 (2026-12-27)
+No Jetson is available. The T4 numbers show the relative gain from TensorRT; absolute latency on an edge device
+will differ. TensorRT engines are not shipped because they only run on the GPU and TensorRT version they were
+built with.
+
+### D9 — Check for source-photo leakage before v0.3 (2026-12-27)
+Patch names suggest several patches per source photo, and the split is random per patch. Before building on the
+current numbers, check the overlap and, if there is any, re-split by photo (ROADMAP v0.2.1).
+
+## Advisor log
+
+External models (e.g. Gemini) review plans and docs. Their suggestions are checked against the repo before use.
+
+| Date | Advisor | Suggestion | Adopted? | Reason |
+|---|---|---|---|---|
+| 2026-12-27 | Gemini | docs review | — | free API returned 503 / timeouts; fell back to a Sonnet subagent |
+| 2026-12-27 | Sonnet subagent | notebook 01 resume steps differ from 02/04 | yes | confirmed in notebook 01 cells 10–11 |
+| 2026-12-27 | Sonnet subagent | v0.2.1 re-split must use new run names and keep the old results | yes | notebook 01 overwrites `runs/baseline` |
+| 2026-12-27 | Sonnet subagent | fix `unknown` surface before re-splitting | yes | renaming a surface group changes the seeded split; that `unknown` = decks is still to verify |
+| 2026-12-27 | Sonnet subagent | numeric adoption rule, decide on val, measure latency | yes | "clearly higher" was not checkable |
+| 2026-12-27 | Sonnet subagent | "a quarter of cracked patches score very low" is false | yes | 10.5% score < 0.1 (notebook 02 cell 4) |
+| 2026-12-27 | Sonnet subagent | error grids are from v2, ceiling claim unmeasured | yes | grids relabelled, claim softened to a hypothesis |
+| 2026-12-27 | Sonnet subagent | D4 overstated: notebook 01 has no explicit optimizer | yes | true; fixed before retrain |
+| 2026-12-27 | Sonnet subagent | CPU-only commands and install steps outside Colab | yes | export/benchmark defaults need a GPU |
+| 2026-12-27 | Sonnet subagent | F1 gap cause is unknown, log `pip freeze` | yes | image-library versions were never logged |
+| 2026-12-27 | Sonnet subagent | restart advice differs between notebook 03 and REPRODUCE | yes | aligned on "re-run first, restart if it still fails" |
+| 2026-12-27 | Sonnet subagent | Drive layout incomplete | yes | added manifest, baseline errors, tuned metrics |
+| 2026-12-27 | Sonnet subagent | v0.3 acceptance must check correctness | yes | added stitching tests, backend agreement, hand-marked photos |
