@@ -111,8 +111,8 @@ Done when:
 - [ ] README: demo GIF at the top, results, limitations, how to reproduce
 - [ ] Weights as a GitHub Release (`best.pt`, `best.onnx`, and `threshold.json` for the `sensitive` profile;
       TensorRT engines are tied to one GPU, so they are not shipped), optionally with a Hugging Face model card
-- [ ] LICENSE for the code (owner's choice) and a note on SDNET2018's terms for the data and weights.
-      *SDNET2018:* CC BY 4.0 (USU DigitalCommons record, DOI 10.15142/T3TD19); note and citation in the README
+- [x] LICENSE for the code (owner's choice: Apache-2.0) and a note on SDNET2018's terms for the data and weights
+      (CC BY 4.0, USU DigitalCommons record, DOI 10.15142/T3TD19; note and citation in the README)
 
 **DONE:** a stranger can open the repo, see the demo, read honest numbers, and reproduce them on free Colab.
 
