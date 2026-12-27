@@ -108,7 +108,7 @@ Done when:
 - [x] pytest on CPU with synthetic images, no dataset needed: split logic, threshold selection, tiling and
       stitching, metrics, bootstrap, ONNX ↔ PyTorch parity on a tiny model (41 tests, ~3 s)
 - [x] Lint with ruff; GitHub Actions runs lint + tests on CPU for every push
-- [ ] README: demo GIF at the top, results, limitations, how to reproduce
+- [x] README: demo GIF at the top (`docs/demo.gif`, `tools/make_demo_gif.py`), results, limitations, how to reproduce
 - [ ] Weights as a GitHub Release (`best.pt`, `best.onnx`, and `threshold.json` for the `sensitive` profile;
       TensorRT engines are tied to one GPU, so they are not shipped), optionally with a Hugging Face model card
 - [x] LICENSE for the code (owner's choice: MIT) and a note on SDNET2018's terms for the data and weights

@@ -6,6 +6,14 @@ Crack detection on concrete surfaces (bridge decks, pavements, walls) for constr
 A 1.4M-parameter YOLOv8-nano classifier is trained on SDNET2018, exported to ONNX and TensorRT for edge
 inference, and run as a sliding window over large surface photos to show where the cracks are.
 
+![Demo: three photos, each followed by the model's crack heatmap](docs/demo.gif)
+
+*`detect.py` with the per-photo model on open-licence photos (default threshold 0.5, scale 1): yellow to red is
+P(cracked) per tile, boxes are connected flagged regions. On 5 hand-marked photos the flagged cells cover 79% of
+the crack cells at 70% precision; distant shots and strong perspective do worse
+([experiment 11](docs/EXPERIMENTS.md#11-hand-marked-crack-cells-and-a---scale-sweep-notebook-08)). Made with
+`tools/make_demo_gif.py`.*
+
 | | |
 |---|---|
 | **Cracked-class F1**, 32 test photos never seen in training (7,794 patches) | **0.835**, 95% CI 0.80–0.87 (precision 0.906, recall 0.775) |
@@ -209,6 +217,7 @@ src/crackdet/cells.py      cell-level scores against hand-marked cracks
 tests/                     pytest (CPU, synthetic): tiling, regions, splits, metrics, cells, ONNX parity
 .github/workflows/ci.yml   ruff + pytest on every push
 tools/label_cells.html     mark crack cells on a photo in the browser -> assets/labels/<photo>.cells.json
+tools/make_demo_gif.py     README GIF from detect.py overlays
 scripts/prepare_data.py    SDNET2018 -> train/val/test folders (+ split_manifest.csv)
 scripts/check_split.py     surface tags + source-photo overlap between splits (CPU)
 scripts/bootstrap_f1.py    95% interval for P / R / F1, resampling whole photos (CPU)
