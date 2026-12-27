@@ -17,7 +17,7 @@ Split: 70 / 15 / 15, stratified by surface × label, seed 42 (`data/processed/sp
 ## Training (Google Colab)
 
 All training runs on Colab — open [`notebooks/01_train_baseline_colab.ipynb`](notebooks/01_train_baseline_colab.ipynb)
-(baseline) or [`notebooks/02_improve_recall_colab.ipynb`](notebooks/02_improve_recall_colab.ipynb) (v2: 256px + cracked oversampling); export and latency benchmark: [`notebooks/03_export_benchmark_colab.ipynb`](notebooks/03_export_benchmark_colab.ipynb),
+(baseline) or [`notebooks/02_improve_recall_colab.ipynb`](notebooks/02_improve_recall_colab.ipynb) (v2: 256px + cracked oversampling); export and latency benchmark: [`notebooks/03_export_benchmark_colab.ipynb`](notebooks/03_export_benchmark_colab.ipynb); YOLO11n side run: [`notebooks/04_yolo11n_colab.ipynb`](notebooks/04_yolo11n_colab.ipynb),
 set the runtime to T4 GPU, add `KAGGLE_USERNAME` / `KAGGLE_KEY` as Colab secrets, and run all cells.
 
 ## Repo layout
@@ -94,3 +94,25 @@ model misses:
 So part of the remaining error is label noise in SDNET2018 and F1 around 0.81 is close to what this data lets us
 measure. A bigger backbone would mostly learn the same noise, so model work stops here and the baseline goes on to
 v0.2.
+
+## Inference speed (v0.2)
+
+The baseline exported with `scripts/export.py` and timed with `scripts/benchmark.py` (notebook 03) on Colab.
+Batch 1, imgsz 224, median over 500 test patches (200 on CPU). *Model* is the network call alone; *end to end*
+adds image loading and preprocessing. Accuracy was re-measured on the full test split for every backend.
+
+| Backend | Device | Precision | Size | Model ms (p95) | End-to-end ms | Cracked F1 | Same answer as PyTorch |
+|---|---|---|---|---|---|---|---|
+| PyTorch | Tesla T4 | FP32 | 3.0 MB | 2.31 (2.97) | 5.50 | 0.8172 | – |
+| ONNX Runtime (CUDA) | Tesla T4 | FP32 | 5.8 MB | 1.95 (2.01) | 4.42 | 0.8172 | 100% |
+| **TensorRT** | Tesla T4 | **FP16** | 7.6 MB | **0.77** (0.81) | **3.23** | 0.8167 | 99.99% (1 of 8,413) |
+| PyTorch | Xeon 2.0 GHz, 2 vCPU | FP32 | 3.0 MB | 9.02 (14.30) | 11.43 | 0.8172 | – |
+| ONNX Runtime | Xeon 2.0 GHz, 2 vCPU | FP32 | 5.8 MB | 4.80 (5.71) | 7.96 | 0.8172 | 100% |
+
+- TensorRT FP16 runs the model **3× faster** than PyTorch on the T4 at no measurable accuracy cost. On CPU, ONNX
+  Runtime is ~1.9× faster than PyTorch.
+- With TensorRT the bottleneck moves to image loading and preprocessing (~2.5 ms of the 3.2 ms), which the v0.3
+  pipeline should batch or move to the GPU.
+- No Jetson TX2 was available; the engine is specific to the T4 and TensorRT 11.5 it was built with.
+- F1 here is 0.8172 against 0.8139 in the table above for the same weights and split. The earlier figure was
+  measured in a November Colab session; notebook 04 re-scores the baseline alongside the next run to pin this down.

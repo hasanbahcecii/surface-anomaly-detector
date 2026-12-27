@@ -12,13 +12,13 @@
       at 90% recall; it shifts the operating point but does not rank cracks better (see README)
 - [x] Inspect errors for label noise: most confident misses show no crack and many confident false alarms show
       one (README "Label noise caps the score"). Model work stops; baseline goes to v0.2
-- [ ] Optional later: yolo11n-cls side run; fix surface inference for the patches tagged `unknown`
+- [ ] yolo11n-cls side run (notebook 04, same recipe; also re-scores the baseline in one session). Optional later: fix surface inference for the patches tagged `unknown`
 
 ## v0.2 — Model Optimization
-- [ ] ONNX export — `scripts/export.py`, notebook 03 (written, not run yet)
-- [ ] TensorRT FP16 conversion — same script, built on the Colab T4
-- [ ] Inference benchmark — no Jetson TX2 available: Colab T4 GPU + Colab CPU (`scripts/benchmark.py`)
-- [ ] Latency table: PyTorch vs ONNX vs TRT, with accuracy parity on the test split
+- [x] ONNX export — `scripts/export.py`, notebook 03
+- [x] TensorRT FP16 conversion — 3× faster than PyTorch on a T4, 1 of 8,413 test predictions changes
+- [x] Inference benchmark — no Jetson TX2 available: Colab T4 GPU + Colab CPU (`scripts/benchmark.py`)
+- [x] Latency table: PyTorch vs ONNX vs TRT, with accuracy parity on the test split (README)
 
 ## v0.3 — Inference Pipeline
 - [ ] CLI: `python detect.py --input image/video`
