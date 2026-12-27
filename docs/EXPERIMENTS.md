@@ -15,6 +15,7 @@ outputs live on Google Drive under `MyDrive/surface-anomaly-detector/runs/<name>
 | 6 | 2026-12-27 | leakage check | none (manifest analysis) | — | — | — | all 230 photos in every split |
 | 7 | 2026-12-27 | `baseline_grouped` | per-photo split (notebook 05) | **0.835** (val 0.803) | 0.906 / 0.775 | 1,318 | new headline |
 | 8 | 2026-12-27 | bootstrap over photos | none (notebook 06) | 0.835 [0.804, 0.870] | — | — | ±0.03 noise |
+| 9 | 2026-12-27 | `detect.py` on demo photos | per-photo model, every backend (notebook 07) | — | — | — | preprocessing-bound |
 
 ## 1. Baseline — `baseline` (notebook 01)
 
@@ -177,3 +178,46 @@ Reading:
 - Recall varies more across photos than precision (sd 0.029 vs 0.014): some photos' cracks are much harder.
 - The ROADMAP adoption rule (+0.01 val F1) is below this noise on unpaired numbers. Future comparisons score
   both models on the same photos and bootstrap the *difference* (paired), which cancels the photo effect (D13).
+
+## 9. `detect.py` on the demo photos, every backend (notebook 07)
+
+`baseline_grouped` exported with a dynamic batch: ONNX FP32 (5.8 MB) and TensorRT 11.5 FP16 (4.0 MB, built in
+83 s; ModelOpt AutoCast converted 96/96 nodes to FP16; the install downgraded onnxruntime-gpu to 1.30, which still
+ran on CUDA). Five photos from `assets/photos/` (2000 px long side; 870 tiles in total), tile 256, stride 128,
+batch 64, Colab T4 + 2 vCPU Xeon 2.0 GHz. Timings exclude the one-off warm-up (0.2–2.8 s per process).
+
+**Agreement with PyTorch (same tiles):**
+
+| Backend | Max tile-score difference | Flagged-tile differences (5 photos) | 12 MP photo flagged |
+|---|---|---|---|
+| ONNX Runtime CUDA | 0.0000 | 0 | 264 (same) |
+| TensorRT FP16 | **0.0272** | 0 | 266 vs 264 |
+| PyTorch CPU | 0.0000 | 0 | 264 |
+| ONNX Runtime CPU | 0.0001 | 0 | 264 |
+
+ONNX meets the v0.3 target (≤ 0.01); TensorRT FP16 does not (0.027), although it flagged the same tiles on all
+five photos and 2 more of 713 on the 12 MP photo. An FP32 engine would show whether FP16 alone explains it.
+
+**Throughput:**
+
+| Backend | Demo photos: tiles/s | ms per 2000 px photo | 12 MP photo (713 tiles): model s / total s | tiles/s |
+|---|---|---|---|---|
+| PyTorch, T4 | 657 | 380 | 1.09 / 1.80 | 655 |
+| ONNX Runtime CUDA, T4 | 297 | 703 | 1.65 / 2.18 | 432 |
+| TensorRT FP16, T4 | 764 | 336 | 1.50 / 2.14 | 475 |
+| PyTorch, CPU | 109 | 1,706 | 8.28 / 8.90 | 86 |
+| ONNX Runtime, CPU | 114 | 1,675 | 5.77 / 6.44 | 123 |
+
+Reading:
+- **On GPU the network is not the bottleneck.** In v0.2 TensorRT ran the network in 0.77 ms per patch vs 2.31 ms
+  for PyTorch, yet here all GPU backends land at 300–760 tiles/s and TensorRT is slower than PyTorch on the
+  12 MP photo. "Model" time in `detect.py` includes Ultralytics' per-tile preprocessing (numpy → PIL → resize
+  256→224 → tensor) on 2 vCPUs, about 1.3–1.5 ms per tile, which caps every backend near 700 tiles/s. A
+  batched preprocessing path (resize all tiles at once, then call the backend) is the next speed-up.
+- On CPU, ONNX Runtime is 1.4× faster than PyTorch on the 12 MP photo; a phone photo takes ~6.4 s on 2 vCPUs.
+
+**What the model flags (PyTorch, threshold 0.5):** bridge pier close-up 55.1% of the area (3 regions), same pier
+from farther away 6.6%, wall 15.0%, pavement 1.8%, CC0 texture 72.0%. The sensitive profile (threshold 0.07)
+flags 40–91%. The upscaled 12 MP version of the close-up flags 38.4% vs 55.1% at native size: the output depends
+on scale, as expected. Whether the flagged areas are the cracks is judged from the overlays and, for numbers, from
+hand-marked cracks (ROADMAP).

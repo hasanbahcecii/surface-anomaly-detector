@@ -80,14 +80,18 @@ README headline F1 comes from that split.
 - [x] **Demo images**: 5 open-licence photos from Wikimedia Commons in `assets/photos/` (two bridge piers, a
       wall, a pavement, a CC0 texture), sources in `assets/ATTRIBUTION.md`. None is crack-free yet, so false
       alarms on clean concrete are not measured
-- [ ] Throughput table: tiles/s and seconds per 12 MP photo, per backend (Colab T4 and CPU)
+- [x] Throughput table: tiles/s and seconds per 12 MP photo, per backend (Colab T4 and CPU), experiment 9.
+      12 MP photo: 1.8 s PyTorch on T4, 6.4 s ONNX Runtime on 2 vCPUs. GPU backends are preprocessing-bound
+- [ ] **Batched preprocessing**: resize/normalise all tiles of an image at once and call the backend directly, so
+      TensorRT's network speed shows up end to end; must keep tile scores within the agreement target
 
 Done when:
 - one command turns a phone photo of a cracked wall into an overlay image and a JSON report, on CPU with ONNX and
   on GPU with TensorRT;
 - unit tests show tile coordinates and stitching are exact (a synthetic image with a known crack position gets
   its high scores in the right tiles);
-- ONNX and TensorRT tile scores match PyTorch within 0.01 on the demo photos;
+- ONNX and TensorRT tile scores match PyTorch within 0.01 on the demo photos (ONNX: 0.0000 ✅; TensorRT FP16:
+  0.027 ❌, same flagged tiles; check an FP32 engine);
 - on 3–5 hand-marked photos, the flagged tiles cover the marked cracks (reported as tile-level recall and
   precision, with the photos in `assets/`).
 
