@@ -1,8 +1,10 @@
 # surface-anomaly-detector
 
+[![CI](https://github.com/hasanbahcecii/surface-anomaly-detector/actions/workflows/ci.yml/badge.svg)](https://github.com/hasanbahcecii/surface-anomaly-detector/actions/workflows/ci.yml)
+
 Crack detection on concrete surfaces (bridge decks, pavements, walls) for construction-tech inspection workflows.
 A 1.4M-parameter YOLOv8-nano classifier is trained on SDNET2018, exported to ONNX and TensorRT for edge
-inference, and (next) run as a sliding window over large surface photos to show where the cracks are.
+inference, and run as a sliding window over large surface photos to show where the cracks are.
 
 | | |
 |---|---|
@@ -50,10 +52,12 @@ All training and GPU work runs on Google Colab (free T4). To run a notebook:
 ### Find cracks in a photo (v0.3)
 
 ```bash
-pip install -r requirements.txt
-python detect.py --input wall.jpg --weights best.onnx            # or best.pt / best.engine, or a folder / video
-python detect.py --input wall.jpg --weights best.onnx --profile sensitive --threshold-json threshold.json
+pip install -e ".[onnx]"                                         # the crackdet package + ONNX Runtime
+crackdet-detect --input wall.jpg --weights best.onnx             # or best.pt / best.engine, or a folder / video
+crackdet-detect --input wall.jpg --weights best.onnx --profile sensitive --threshold-json threshold.json
 ```
+
+`python detect.py ...` does the same from a checkout without installing.
 
 The photo is covered by 256 px tiles every 128 px; each tile is classified and the scores are averaged into a
 heatmap. Output in `outputs/`: `<name>_overlay.jpg` (flagged area coloured yellow to red, boxes around regions)
@@ -62,7 +66,10 @@ every `--every`-th frame is analysed and an annotated MP4 is written. `--scale` 
 the model only knows SDNET's patch scale (try 1.5–2 for distant shots of thin cracks, 0.5 for close-ups of
 wide ones; [experiment 11](docs/EXPERIMENTS.md#11-hand-marked-crack-cells-and-a---scale-sweep-notebook-08)). Tiles are preprocessed in batches (`--preprocess fast`, default);
 `--preprocess ultralytics` uses Ultralytics' per-tile path as a reference. TensorRT engines are FP16 by default;
-`scripts/export.py --fp32-engine` builds one that reproduces PyTorch's scores to 0.0001 (experiment 12). Tests: `python -m pytest tests`.
+`scripts/export.py --fp32-engine` builds one that reproduces PyTorch's scores to 0.0001 (experiment 12).
+
+Development: `pip install -e ".[dev,onnx]"`, then `ruff check .` and `pytest` (CPU only, no dataset: synthetic
+images and a tiny model). GitHub Actions runs both on every push.
 
 Step-by-step instructions, Drive layout and troubleshooting: [docs/REPRODUCE.md](docs/REPRODUCE.md).
 
@@ -70,6 +77,12 @@ Step-by-step instructions, Drive layout and troubleshooting: [docs/REPRODUCE.md]
 
 [SDNET2018](https://digitalcommons.usu.edu/all_datasets/48/): 56,092 concrete patches of 256×256 px from bridge
 decks, walls and pavements, labelled cracked / uncracked. The notebook downloads it from the Kaggle mirror.
+SDNET2018 is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by its authors:
+
+> Maguire, M., Dorafshan, S., & Thomas, R. J. (2018). SDNET2018: A concrete crack image dataset for machine
+> learning applications. Utah State University. https://doi.org/10.15142/T3TD19
+
+The dataset is not redistributed here. Weights trained on it carry this attribution.
 
 Split 70 / 15 / 15, stratified by surface × label, seed 42. `scripts/prepare_data.py` makes the split and writes
 `split_manifest.csv`. Each split is 15.1% cracked.
@@ -184,9 +197,17 @@ random-split weights; latency does not depend on the split, and v0.3 re-exports 
 ## Repo layout
 
 ```
-detect.py                  v0.3 CLI: image / folder / video -> heatmap overlay + JSON report
-src/crackdet/              tiling + stitching, regions + overlay, Detector (any Ultralytics backend)
-tests/                     pytest: tiling, stitching, regions, profiles, preprocessing, cell metrics
+pyproject.toml             the crackdet package (pip install -e .), ruff and pytest settings
+detect.py                  thin wrapper around crackdet.cli (installed as crackdet-detect)
+src/crackdet/cli.py        CLI: image / folder / video -> heatmap overlay + JSON report
+src/crackdet/detector.py   Detector: tiles -> any Ultralytics backend (.pt / .onnx / .engine) -> heatmap
+src/crackdet/tiling.py     tile grid, padding, stitching
+src/crackdet/regions.py    connected regions + overlay drawing
+src/crackdet/data.py       SDNET2018 file discovery, random and per-photo splits
+src/crackdet/metrics.py    threshold sweep / choice, bootstrap over photos
+src/crackdet/cells.py      cell-level scores against hand-marked cracks
+tests/                     pytest (CPU, synthetic): tiling, regions, splits, metrics, cells, ONNX parity
+.github/workflows/ci.yml   ruff + pytest on every push
 tools/label_cells.html     mark crack cells on a photo in the browser -> assets/labels/<photo>.cells.json
 scripts/prepare_data.py    SDNET2018 -> train/val/test folders (+ split_manifest.csv)
 scripts/check_split.py     surface tags + source-photo overlap between splits (CPU)

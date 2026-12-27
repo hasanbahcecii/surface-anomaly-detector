@@ -14,37 +14,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
-import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-GRID = np.round(np.arange(0.01, 1.0, 0.005), 3)
-
-
-def metrics_at(y_pos: np.ndarray, scores: np.ndarray, t: float) -> dict[str, float]:
-    pred = scores >= t
-    tp = int(np.sum(pred & y_pos))
-    fp = int(np.sum(pred & ~y_pos))
-    fn = int(np.sum(~pred & y_pos))
-    precision = tp / (tp + fp) if tp + fp else 1.0
-    recall = tp / (tp + fn) if tp + fn else 0.0
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    return {"threshold": float(t), "precision": precision, "recall": recall, "f1": f1, "tp": tp, "fp": fp, "fn": fn}
-
-
-def sweep(y_pos: np.ndarray, scores: np.ndarray) -> list[dict[str, float]]:
-    return [metrics_at(y_pos, scores, t) for t in GRID]
-
-
-def pick_f1(curve: list[dict[str, float]]) -> float:
-    return max(curve, key=lambda m: (m["f1"], m["threshold"]))["threshold"]
-
-
-def pick_recall(curve: list[dict[str, float]], target: float) -> float:
-    ok = [m for m in curve if m["recall"] >= target]
-    if not ok:  # unreachable target: fall back to the most permissive threshold
-        return float(GRID[0])
-    return max(ok, key=lambda m: (m["precision"], m["threshold"]))["threshold"]
+from crackdet.metrics import GRID, metrics_at, pick_f1, pick_recall, sweep  # noqa: E402,F401
 
 
 def save_plot(curve: list[dict[str, float]], marks: dict[str, float], path: Path) -> None:
@@ -61,7 +36,8 @@ def save_plot(curve: list[dict[str, float]], marks: dict[str, float], path: Path
     for name, x in marks.items():
         ax.axvline(x, ls="--", lw=1, color="gray")
         ax.text(x, 0.02, f" {name}={x:.3f}", rotation=90, va="bottom", fontsize=8)
-    ax.set(xlabel="P(cracked) threshold", ylabel="score (val)", ylim=(0, 1.02), title="Cracked class vs. threshold (val)")
+    ax.set(xlabel="P(cracked) threshold", ylabel="score (val)", ylim=(0, 1.02),
+           title="Cracked class vs. threshold (val)")
     ax.legend(loc="lower left")
     fig.tight_layout()
     fig.savefig(path, dpi=150)
@@ -79,8 +55,8 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=128)
     args = ap.parse_args()
 
-    from ultralytics import YOLO
     from evaluate import POSITIVE, load_split, predict_probs
+    from ultralytics import YOLO
 
     model = YOLO(str(args.weights))
     names = model.names
@@ -108,7 +84,8 @@ def main() -> None:
             "test": metrics_at(y_pos["test"], scores["test"], t),
         })
 
-    print(f"{'policy':<16}{'thr':>7} | {'val P':>7}{'val R':>7}{'val F1':>8} | {'test P':>7}{'test R':>7}{'test F1':>8}{'missed':>8}{'false+':>8}")
+    print(f"{'policy':<16}{'thr':>7} | {'val P':>7}{'val R':>7}{'val F1':>8} | "
+          f"{'test P':>7}{'test R':>7}{'test F1':>8}{'missed':>8}{'false+':>8}")
     for r in rows:
         v, te = r["val"], r["test"]
         mark = "  <- chosen" if r["name"] == chosen_key else ""
@@ -116,7 +93,8 @@ def main() -> None:
               f"{te['precision']:>7.3f}{te['recall']:>7.3f}{te['f1']:>8.3f}{te['fn']:>8d}{te['fp']:>8d}{mark}")
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    out = {"chosen": chosen_key, "threshold": candidates[chosen_key], "target_recall": args.target_recall, "candidates": rows}
+    out = {"chosen": chosen_key, "threshold": candidates[chosen_key], "target_recall": args.target_recall,
+           "candidates": rows}
     (args.out_dir / "threshold.json").write_text(json.dumps(out, indent=2))
     save_plot(val_curve, {k: v for k, v in candidates.items() if k != "argmax"}, args.out_dir / "threshold_curve.png")
     print(f"\nsaved -> {args.out_dir / 'threshold.json'}, {args.out_dir / 'threshold_curve.png'}")

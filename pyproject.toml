@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crackdet"
+version = "0.4.0.dev0"
+description = "Crack localisation on concrete photos: an SDNET2018 patch classifier run as a sliding window"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "ultralytics==8.4.210",  # pinned: newer versions change the auto optimizer (AdamW -> MuSGD)
+    "numpy",
+    "opencv-python",
+]
+
+[project.optional-dependencies]
+onnx = ["onnxruntime", "onnx", "onnxslim"]
+train = ["kaggle>=1.6.0", "scikit-learn>=1.4", "pandas>=2.0"]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+crackdet-detect = "crackdet.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E731", "B905"]  # B905: zip(strict=) adds noise where lengths match by construction

@@ -44,8 +44,8 @@ def main() -> None:
     args = ap.parse_args()
 
     import numpy as np
-    from ultralytics import YOLO
     from evaluate import POSITIVE, load_split, predict_probs
+    from ultralytics import YOLO
 
     model = YOLO(str(args.weights))
     pos_idx = next(i for i, n in model.names.items() if n == POSITIVE)

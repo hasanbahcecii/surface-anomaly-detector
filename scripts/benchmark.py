@@ -21,7 +21,6 @@ import time
 from pathlib import Path
 
 import numpy as np
-
 from evaluate import POSITIVE, load_split, predict_probs
 
 BACKENDS = {".pt": "PyTorch", ".onnx": "ONNX Runtime", ".engine": "TensorRT"}
@@ -122,7 +121,8 @@ def main() -> None:
               f"agree {row['agreement_with_ref']:.4f}" + (f", {row['providers']}" if row["providers"] else ""))
 
     print()
-    print("| Backend | Device | Size MB | Infer ms (median / p95) | End-to-end ms | Cracked F1 | Same prediction as first |")
+    print("| Backend | Device | Size MB | Infer ms (median / p95) | End-to-end ms | Cracked F1 "
+          "| Same prediction as first |")
     print("|---|---|---|---|---|---|---|")
     for r in rows:
         print(f"| {r['backend']} | {r['device']} | {r['size_mb']:.1f} | {r['infer_ms_median']:.2f} / "

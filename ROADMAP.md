@@ -101,15 +101,18 @@ Done when:
   precision, with the photos in `assets/`) ✅ 5 photos, 128 px cells: recall 0.79, precision 0.70 at scale 1;
   weak on the far bridge (R 0.34) and the perspective pavement (R 0.18), experiment 11.
 
-## v0.4 — Polish + Portfolio
-- [ ] `src/crackdet/` package (data, metrics, threshold, tiling, backends, cli); `scripts/` become thin wrappers
-- [ ] pytest on CPU with synthetic images, no dataset needed: split logic, threshold selection, tiling and
-      stitching, metrics, ONNX ↔ PyTorch parity on a tiny model
-- [ ] Lint with ruff; GitHub Actions runs lint + tests on CPU for every push
+## v0.4 — Polish + Portfolio (in progress)
+- [x] `src/crackdet/` package (data, metrics, tiling, regions, detector, cells, cli) with `pyproject.toml`
+      (`pip install -e .`, `crackdet-detect`); `scripts/` and `detect.py` import from it and still run from a
+      plain checkout. prepare_data.py's manifests are byte-identical before and after (synthetic tree, both modes)
+- [x] pytest on CPU with synthetic images, no dataset needed: split logic, threshold selection, tiling and
+      stitching, metrics, bootstrap, ONNX ↔ PyTorch parity on a tiny model (41 tests, ~3 s)
+- [x] Lint with ruff; GitHub Actions runs lint + tests on CPU for every push
 - [ ] README: demo GIF at the top, results, limitations, how to reproduce
 - [ ] Weights as a GitHub Release (`best.pt`, `best.onnx`, and `threshold.json` for the `sensitive` profile;
       TensorRT engines are tied to one GPU, so they are not shipped), optionally with a Hugging Face model card
-- [ ] LICENSE for the code (owner's choice) and a note on SDNET2018's terms for the data and weights
+- [ ] LICENSE for the code (owner's choice) and a note on SDNET2018's terms for the data and weights.
+      *SDNET2018:* CC BY 4.0 (USU DigitalCommons record, DOI 10.15142/T3TD19); note and citation in the README
 
 **DONE:** a stranger can open the repo, see the demo, read honest numbers, and reproduce them on free Colab.
 

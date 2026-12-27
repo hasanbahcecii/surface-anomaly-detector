@@ -119,7 +119,8 @@ def main() -> None:
         for d, c in rep["unknown_source_dirs"].items():
             print(f"  {c:6d}  {d}")
     print(f"stems with a photo ID: {rep['stems_matching_photo_patch']}/{n}"
-          + (f"  e.g. non-matching: {rep['stems_not_matching_examples'][:5]}" if rep["stems_not_matching_examples"] else ""))
+          + (f"  e.g. non-matching: {rep['stems_not_matching_examples'][:5]}"
+             if rep["stems_not_matching_examples"] else ""))
     print(f"photo keys: {rep['photo_keys']}  (median {rep['patches_per_photo_median']} patches each)")
     print(f"photo keys in more than one split: {rep['photo_keys_in_more_than_one_split']}")
     for s in ("val", "test"):
