@@ -17,12 +17,17 @@
 </head>
 <body>
 <header>
-  <label class="btn">Open photo<input type="file" id="img" accept="image/*"></label>
+  <select id="demo">
+    <option value="">Demo photo…</option>
+    <option>1_bridge_close.jpg</option><option>2_bridge_wide.jpg</option><option>3_wall.jpg</option>
+    <option>4_pavement.jpg</option><option>5_texture.jpg</option>
+  </select>
+  <label class="btn">Open other photo<input type="file" id="img" accept="image/*"></label>
   <label class="btn">Open labels (.cells.json)<input type="file" id="lab" accept=".json"></label>
   <button id="save">Download labels</button>
   <button id="clear">Clear</button>
   <label><input type="checkbox" id="grid" checked> grid</label>
-  <span id="info">Open a photo from assets/photos/.</span>
+  <span id="info">Pick a demo photo (or open another one).</span>
 </header>
 <p id="help">Click or drag over every cell a <b>visible crack</b> passes through (red = cracked). Drag starting on a
 red cell to erase. Joints, formwork lines, edges and stains are not cracks. <kbd>G</kbd> toggles the grid. Save the
@@ -76,14 +81,21 @@ window.addEventListener("keydown", e => {
   if (e.key === "g" || e.key === "G") { const g = document.getElementById("grid"); g.checked = !g.checked; draw(); }
 });
 document.getElementById("grid").addEventListener("change", draw);
-document.getElementById("img").addEventListener("change", e => {
-  const f = e.target.files[0]; if (!f) return;
+function openImage(src, fname) {
+  if (cracked.size && !confirm(`${name} has ${cracked.size} marked cells. Did you download them? Open ${fname} anyway?`)) return;
   const im = new Image();
   im.onload = () => {
-    img = im; name = f.name; rows = Math.ceil(im.height / CELL); cols = Math.ceil(im.width / CELL);
+    img = im; name = fname; rows = Math.ceil(im.height / CELL); cols = Math.ceil(im.width / CELL);
     cracked = new Set(); fit();
   };
-  im.src = URL.createObjectURL(f);
+  im.onerror = () => alert(`cannot load ${src}`);
+  im.src = src;
+}
+document.getElementById("img").addEventListener("change", e => {
+  const f = e.target.files[0]; if (f) openImage(URL.createObjectURL(f), f.name);
+});
+document.getElementById("demo").addEventListener("change", e => {
+  if (e.target.value) openImage(`../assets/photos/${e.target.value}`, e.target.value);
 });
 document.getElementById("lab").addEventListener("change", e => {
   const f = e.target.files[0]; if (!f) return;
