@@ -225,7 +225,7 @@ data/                      (gitignored) raw + processed data
 
 ## License
 
-Code: [Apache License 2.0](LICENSE), copyright 2026 hasanbahcecii. Data: SDNET2018 is CC BY 4.0 by its authors
+Code: [MIT License](LICENSE), copyright 2026 hasanbahcecii. Data: SDNET2018 is CC BY 4.0 by its authors
 (see [Dataset](#dataset)); trained weights carry that attribution. Demo photos: their own licences, listed in
 [assets/ATTRIBUTION.md](assets/ATTRIBUTION.md).
 
