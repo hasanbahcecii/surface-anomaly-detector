@@ -91,8 +91,12 @@ Same weights, same code, same commands, same seeded split (`prepare_data.py` sor
 - Test F1 0.8139 (November) vs 0.8172 (both 2026-12-27 sessions). 10 fewer misses, 5 more false alarms.
 - The high-recall point moved more: the val-tuned threshold went 0.095 → 0.085, and false alarms at ~90% test
   recall went 869 → 1,033. Probabilities near the decision boundary shifted, not just rounding.
-- Likely cause: a change in the Colab image (image decoding / resizing libraries), which was not logged in
-  November. Not verifiable now. Two consequences: (1) every run logs `pip freeze` from v0.2.1; (2) a threshold
+- Candidate causes, neither verified: (a) the Colab image changed (image libraries were not logged in November);
+  (b) the split itself changed. Notebooks 01–04 move the unzipped `Decks/`, `Pavements/`, `Walls/` folders with
+  `mv` into a `data/raw` that does not exist yet, so the first folder found *becomes* `data/raw` and its patches
+  get the tag `unknown` (decks in November, walls in the first notebook 05 attempt). The random split is
+  stratified by surface tag, so a different first folder gives a different split. (b) can be checked by
+  re-running the random split and comparing it with the November `split_manifest.csv`. Two consequences: (1) every run logs `pip freeze` from v0.2.1; (2) a threshold
   is tied to the environment it was tuned in, so the v0.3 release ships the threshold together with the
   environment it was tuned in and compares models only within one session.
 
@@ -119,5 +123,10 @@ among runs 1–5 are still fair (same split), but the headline needs the per-pho
 
 `prepare_data.py --group-by-source`: per surface, whole photos are assigned to train/val/test; out of 2,000 seeded
 shuffles the one closest to 70/15/15 patches and to the surface's crack ratio is kept, and the script asserts that
-no photo is in two splits. Expect about 32–35 test photos, so the test F1 will be noisier than before. Results
+no photo is in two splits.
+
+First attempt (2026-12-27) stopped during training: `Walls/` had become `data/raw`, and a rule that tagged
+top-level folders as `deck` tagged the walls as decks (deck 31,758 = 13,620 + 18,138). The rule is gone; the
+notebook now creates `data/raw` before moving, `prepare_data.py --group-by-source` exits if any image has no
+surface tag, and the notebook asserts deck 13,620 / pavement 24,334 / wall 18,138 and 230 photos. Expect about 32–35 test photos, so the test F1 will be noisier than before. Results
 pending.

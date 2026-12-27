@@ -17,9 +17,12 @@ photos (file stem `<photo>-<patch>`), so this split puts patches of every photo 
 
 `--group-by-source` (v0.2.1): every patch of a (surface, photo) goes to one split. Photos are assigned per
 surface; out of --group-trials seeded shuffles, the one closest to the target patch ratios and to the overall crack
-ratio is kept. It also tags the Kaggle mirror's top-level Cracked/ and Non-cracked/ folders as `deck` (13,620
-patches, the SDNET2018 deck count); the random mode keeps the old `unknown` tag so old splits reproduce exactly.
-The script asserts that no (surface, photo) key is in two splits. --oversample-cracked K writes each
+ratio is kept. Every image must get a surface tag from its folders (Decks/, Pavements/, Walls/ or D/, P/, W/), and
+the script asserts that no (surface, photo) key is in two splits.
+
+The Kaggle zip unzips to Decks/, Pavements/, Walls/. Move them *into* an existing data/raw/ (mkdir first): if
+data/raw does not exist, `mv` renames the first folder to data/raw, its patches lose their surface tag, and which
+surface that is depends on directory order. The random split then depends on that order too. --oversample-cracked K writes each
 cracked *train* image K times (val/test untouched) to counter the ~15% crack ratio;
 augmentation makes the copies differ at train time. The split itself does not
 depend on K, so val/test are identical across K for the same seed.
@@ -73,8 +76,7 @@ def infer_label(path: Path) -> str | None:
     return None
 
 
-def infer_surface(path: Path, root_label_is_deck: bool = False) -> str:
-    """path is relative to --src. root_label_is_deck: a label dir directly under --src means deck."""
+def infer_surface(path: Path) -> str:
     for part in reversed(path.parent.parts):
         surface = SURFACE_ALIASES.get(part.lower())
         if surface:
@@ -83,12 +85,10 @@ def infer_surface(path: Path, root_label_is_deck: bool = False) -> str:
     label_dir = path.parent.name.lower()
     if len(label_dir) == 2 and label_dir[1] in "dpw":
         return SURFACE_ALIASES[label_dir[1]]
-    if root_label_is_deck and len(path.parts) == 2 and infer_label(path) is not None:
-        return "deck"
     return "unknown"
 
 
-def collect(src: Path, root_label_is_deck: bool = False) -> list[tuple[Path, str, str]]:
+def collect(src: Path) -> list[tuple[Path, str, str]]:
     samples, skipped = [], 0
     for path in sorted(src.rglob("*")):
         if path.suffix.lower() not in IMAGE_EXTS:
@@ -97,7 +97,7 @@ def collect(src: Path, root_label_is_deck: bool = False) -> list[tuple[Path, str
         if label is None:
             skipped += 1
             continue
-        samples.append((path, infer_surface(path.relative_to(src), root_label_is_deck), label))
+        samples.append((path, infer_surface(path.relative_to(src)), label))
     if skipped:
         print(f"[warn] skipped {skipped} images with no recognizable label dir", file=sys.stderr)
     return samples
@@ -186,7 +186,7 @@ def main() -> None:
     if args.oversample_cracked < 1:
         ap.error("--oversample-cracked must be >= 1")
 
-    samples = collect(args.src, root_label_is_deck=args.group_by_source)
+    samples = collect(args.src)
     if not samples:
         sys.exit(f"no labeled images found under {args.src}")
 
@@ -194,9 +194,10 @@ def main() -> None:
         shutil.rmtree(args.out)
 
     if args.group_by_source:
-        unknown = sum(s[1] == "unknown" for s in samples)
+        unknown = Counter(str(s[0].parent.relative_to(args.src)) for s in samples if s[1] == "unknown")
         if unknown:
-            sys.exit(f"{unknown} images have no surface tag; fix infer_surface before a grouped split")
+            sys.exit(f"no surface tag for images in {dict(unknown)}: put each surface's folder under --src "
+                     "(e.g. data/raw/Decks/Cracked), see the docstring")
         splits = grouped_split(samples, args.ratios, args.seed, args.group_trials)
     else:
         splits = stratified_split(samples, args.ratios, args.seed)

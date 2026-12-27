@@ -47,6 +47,8 @@ Order matters: renaming a surface group changes the seeded split, so fix the sur
 - [ ] Retrain the baseline overnight on Colab (notebook 05): evaluate, tune the threshold, error grids. Latency
       does not depend on the split, so the v0.2 table stands; re-export ONNX from the new weights for v0.3
 - [ ] README reports both splits; the per-photo split becomes the headline
+- [ ] Check whether the random split differs between sessions (experiment 5b, cause b): re-run it and compare with
+      the November `split_manifest.csv`; fix the `mv` in notebooks 01–04 only after that, since it changes their split
 - [x] yolo11n-cls side run (notebook 04). **Adoption rule**, decided on val, not test: val F1 at least
       0.01 above the baseline's, and batch-1 latency from `benchmark.py` within 20% on T4 and CPU. Result: val F1
       0.806 vs 0.810, rejected; the baseline stays (experiment 5, D10)
