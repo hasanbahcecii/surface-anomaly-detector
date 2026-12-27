@@ -18,6 +18,7 @@ outputs live on Google Drive under `MyDrive/surface-anomaly-detector/runs/<name>
 | 9 | 2026-12-27 | `detect.py` on demo photos | per-photo model, every backend (notebook 07) | — | — | — | preprocessing-bound |
 | 10 | 2026-12-27 | batched preprocessing | `--preprocess fast` (notebook 07 rerun) | — | — | — | 12 MP: 1.9 → 1.3 s on T4 |
 | 11 | 2026-12-27 | hand-marked crack cells | 5 demo photos, `--scale` 0.5–3 (notebook 08) | — | — | — | cells, scale 1: P 0.70 R 0.79 F1 0.74 |
+| 12 | 2026-12-27 | TensorRT FP16 vs FP32 engine | same model, dynamic batch 64 (notebook 09) | — | — | — | FP32 = PyTorch (max diff 0.0001) |
 
 ## 1. Baseline — `baseline` (notebook 01)
 
@@ -322,3 +323,37 @@ Reading:
 
 Caveats: 5 photos and one labeller; cells of a photo are not independent; pooled AP mixes photos whose score
 scales differ; the photos were chosen because they show cracks, so false alarms on clean concrete are not tested.
+
+## 12. TensorRT FP16 vs FP32 engine (notebook 09)
+
+Experiments 9–10 left the TensorRT FP16 engine 0.027 away from PyTorch (target 0.01). Notebook 09 builds the
+per-photo model's dynamic-batch engine (max batch 64, TensorRT 11.5, T4) twice — FP16 (`quantize=16`, ModelOpt
+AutoCast converted 96/96 nodes) and FP32 (`--fp32-engine`; 8.0 MB vs 3.9 MB) — and runs all four backends on
+the 5 demo photos at `--scale` 1 and 2 (4,590 tiles).
+
+**Against PyTorch with the same (fast) preprocessing** — only the network arithmetic differs:
+
+| Backend | Scale | Tiles | Max score diff | 99th pct | Mean | Decisions changed (0.5) |
+|---|---|---|---|---|---|---|
+| TensorRT FP32 | 1 | 870 | **0.0001** | 0.0000 | 0.00000 | **0** |
+| TensorRT FP32 | 2 | 3,720 | **0.0001** | 0.0000 | 0.00000 | **0** |
+| TensorRT FP16 | 1 | 870 | 0.0242 | 0.0112 | 0.00129 | 2 |
+| TensorRT FP16 | 2 | 3,720 | 0.0314 | 0.0142 | 0.00181 | 3 |
+
+**Against PyTorch with Ultralytics' own preprocessing** (the reference of experiments 9–10): FP32 0.0078 / 0.0084
+— exactly the fast preprocessing's own difference — and FP16 0.0236 / 0.0303 (2 and 4 decisions changed).
+
+**Speed** (model step incl. preprocessing): over the 3,720 scale-2 tiles, PyTorch 761 tiles/s, TensorRT FP16
+1,152, FP32 1,016 (PyTorch with Ultralytics' preprocessing: 480). A single 12 MP run gave FP16 0.58 s, FP32
+1.01 s, PyTorch 0.68 s; one-image timings vary by ±30% between runs (experiments 9–10), so the 3,720-tile
+totals are the better estimate.
+
+Reading:
+- **The whole TensorRT gap is FP16 rounding.** The FP32 engine reproduces PyTorch to 0.0001 on every tile, so
+  TensorRT itself, the dynamic batch and the fast preprocessing add nothing.
+- **FP16's cost is small and located:** 99% of tiles move by less than 0.015; 5 of 4,590 decisions flip (about
+  1 in 1,000), all tiles that sit next to the 0.5 threshold.
+- **FP16's gain is also small here:** about 13% more tiles/s than FP32 in the network step, and less end to end,
+  because tiling, the CPU resize and stitching take about half of a 12 MP photo's time.
+- The v0.3 agreement criterion is met with the FP32 engine. Decision D15 sets which precision is the default.
+

@@ -75,6 +75,14 @@ and 5 photos with one labeller cannot separate differences this small. The defau
 1.5–2 for distant shots of thin cracks and 0.5 for close-ups of wide ones. *Revisit if* a labelled set with more
 photos (and crack-free ones) shows one scale, or a max over several scales, winning across photos.
 
+### D15 — TensorRT: FP16 stays the default; FP32 is the exact-match option (2026-12-27)
+Experiment 12: the FP32 engine matches PyTorch to 0.0001; FP16 differs by up to 0.03 and flips about 1 tile
+decision in 1,000 (all next to the threshold), for about 13% more network throughput. FP16 stays the default
+of `export.py` because it is what the v0.2 latency table measured and what an edge deployment would use;
+`--fp32-engine` is documented for runs that must reproduce PyTorch's scores exactly. The v0.3 criterion is
+read as: TensorRT matches PyTorch within 0.01 in FP32; FP16's gap is reported, not hidden. *Revisit if* a use
+needs threshold-exact decisions on GPU, or FP16's gap grows on a retrained model.
+
 ## Advisor log
 
 External models (e.g. Gemini) review plans and docs. Their suggestions are checked against the repo before use.

@@ -14,12 +14,14 @@ inference, and (next) run as a sliding window over large surface photos to show 
 > **Status:** v0.1 (dataset + baseline), v0.2 (ONNX / TensorRT) and the v0.2.1 per-photo split are done. The
 > first split shared every source photo between train and test; on a split by photo the score did not drop
 > (0.835 vs 0.817). A bootstrap over photos gives a 95% interval of 0.80–0.87, so F1 differences below ~0.03
-> cannot be told apart on one split. v0.3, the sliding-window CLI, is in progress. See [ROADMAP.md](ROADMAP.md).
+> cannot be told apart on one split. v0.3, the sliding-window CLI, is done: a 12 MP photo takes 1.1–1.3 s on a
+> T4, and on 5 hand-marked photos the flagged cells cover 79% of the crack cells at 70% precision. v0.4 (packaging,
+> CI, release) is next. See [ROADMAP.md](ROADMAP.md).
 
 ## Why this is harder than it looks
 
 - **No boxes.** SDNET2018 labels whole 256×256 patches as cracked or uncracked. So the model is a patch
-  classifier and the target is cracked-class F1 instead of mAP. Tiling will provide localization (v0.3).
+  classifier and the target is cracked-class F1 instead of mAP. Tiling over large photos provides the localization (v0.3).
 - **Imbalanced.** Only 15% of patches are cracked; a model that never says "cracked" is 85% accurate. Accuracy is
   reported, but cracked-class F1 is the headline.
 - **Noisy labels.** Many of the model's most confident mistakes look like labelling errors (see below). This likely
@@ -45,7 +47,7 @@ All training and GPU work runs on Google Colab (free T4). To run a notebook:
 | [`08_cells_scale_colab`](notebooks/08_cells_scale_colab.ipynb) | heatmaps vs hand-marked crack cells, `--scale` sweep |
 | [`09_trt_fp32_colab`](notebooks/09_trt_fp32_colab.ipynb) | TensorRT FP16 vs FP32 engine: tile-score agreement with PyTorch, speed |
 
-### Find cracks in a photo (v0.3, in progress)
+### Find cracks in a photo (v0.3)
 
 ```bash
 pip install -r requirements.txt
@@ -59,7 +61,8 @@ and `<name>.json` (regions, flagged area, backend, timings; `--save-tiles` adds 
 every `--every`-th frame is analysed and an annotated MP4 is written. `--scale` resizes the photo first, because
 the model only knows SDNET's patch scale (try 1.5–2 for distant shots of thin cracks, 0.5 for close-ups of
 wide ones; [experiment 11](docs/EXPERIMENTS.md#11-hand-marked-crack-cells-and-a---scale-sweep-notebook-08)). Tiles are preprocessed in batches (`--preprocess fast`, default);
-`--preprocess ultralytics` uses Ultralytics' per-tile path as a reference. Tests: `python -m pytest tests`.
+`--preprocess ultralytics` uses Ultralytics' per-tile path as a reference. TensorRT engines are FP16 by default;
+`scripts/export.py --fp32-engine` builds one that reproduces PyTorch's scores to 0.0001 (experiment 12). Tests: `python -m pytest tests`.
 
 Step-by-step instructions, Drive layout and troubleshooting: [docs/REPRODUCE.md](docs/REPRODUCE.md).
 
@@ -157,8 +160,8 @@ random-split weights; latency does not depend on the split, and v0.3 re-exports 
 
 - TensorRT FP16 runs the model 3× faster than PyTorch with no measurable accuracy cost. On CPU, ONNX Runtime is
   ~1.9× faster than PyTorch.
-- With TensorRT, image loading and preprocessing take ~2.5 of the 3.2 ms. The v0.3 pipeline will batch tiles to
-  reduce this.
+- With TensorRT, image loading and preprocessing take ~2.5 of the 3.2 ms. The v0.3 pipeline batches tiles and
+  their preprocessing; on a 12 MP photo TensorRT FP16 then runs ~1,150 tiles/s (experiments 10 and 12).
 - Here the baseline scores F1 0.8172; in the November run it scored 0.8139, with the same weights and split.
   A second session on the same day gave 0.8172 again, so the shift comes from the Colab environment (likely
   image libraries, not logged in November). Later runs log `pip freeze`

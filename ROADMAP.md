@@ -59,7 +59,7 @@ Order matters: renaming a surface group changes the seeded split, so fix the sur
 Done when: no (surface, photo ID) key is in two splits (asserted by the script), no patch is `unknown`, and the
 README headline F1 comes from that split.
 
-## v0.3 — Inference Pipeline (in progress)
+## v0.3 — Inference Pipeline ✅
 
 `python detect.py --input <image | folder | video> --weights best.{pt,onnx,engine}`
 
@@ -94,8 +94,9 @@ Done when:
   on GPU with TensorRT;
 - unit tests show tile coordinates and stitching are exact (a synthetic image with a known crack position gets
   its high scores in the right tiles);
-- ONNX and TensorRT tile scores match PyTorch within 0.01 on the demo photos (ONNX: 0.0000 on the same
-  preprocessing ✅; TensorRT FP16: 0.027 ❌, 1 flagged tile of 870 differs; FP32 engine check: notebook 09);
+- ONNX and TensorRT tile scores match PyTorch within 0.01 on the demo photos ✅ ONNX 0.0000 and TensorRT FP32
+  0.0001 on the same preprocessing (experiment 12); TensorRT FP16, the default (D15), differs by up to 0.03 and
+  flips about 1 decision in 1,000;
 - on 3–5 hand-marked photos, the flagged tiles cover the marked cracks (reported as tile-level recall and
   precision, with the photos in `assets/`) ✅ 5 photos, 128 px cells: recall 0.79, precision 0.70 at scale 1;
   weak on the far bridge (R 0.34) and the perspective pavement (R 0.18), experiment 11.
