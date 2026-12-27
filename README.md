@@ -41,6 +41,7 @@ All training and GPU work runs on Google Colab (free T4). To run a notebook:
 | [`04_yolo11n_colab`](notebooks/04_yolo11n_colab.ipynb) | YOLO11n backbone comparison |
 | [`05_grouped_split_colab`](notebooks/05_grouped_split_colab.ipynb) | baseline retrained on a per-photo split |
 | [`06_bootstrap_colab`](notebooks/06_bootstrap_colab.ipynb) | 95% interval over photos for the per-photo F1 |
+| [`07_detect_demo_colab`](notebooks/07_detect_demo_colab.ipynb) | `detect.py` on the demo photos with every backend, agreement + throughput |
 
 ### Find cracks in a photo (v0.3, in progress)
 
@@ -183,7 +184,7 @@ scripts/tune_threshold.py  pick the cracked-class threshold on val, report on te
 scripts/show_errors.py     image grids of the most confident missed cracks / false alarms
 scripts/export.py          checkpoint -> ONNX (FP32) / TensorRT engine (FP16)
 scripts/benchmark.py       latency + accuracy per backend (PyTorch, ONNX Runtime, TensorRT)
-notebooks/                 Colab notebooks 01-06
+notebooks/                 Colab notebooks 01-07
 docs/                      experiment log, decisions, reproduction guide, error grids
 data/                      (gitignored) raw + processed data
 ```

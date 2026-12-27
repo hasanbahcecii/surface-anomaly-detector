@@ -22,6 +22,7 @@ Never paste the key into a cell or commit a `kaggle.json`; `.gitignore` excludes
 | `04_yolo11n_colab.ipynb` | yolo11n-cls side run, re-scores the baseline in one session | ~2.5 h | `runs/yolo11n_224/` |
 | `05_grouped_split_colab.ipynb` | per-photo split + baseline retrain, logs `pip freeze` | ~2.5 h | `runs/baseline_grouped/` |
 | `06_bootstrap_colab.ipynb` | same split, per-patch scores, 95% interval over photos | ~10 min | `runs/baseline_grouped/` (`*_scores.csv`, `ci_*.json`) |
+| `07_detect_demo_colab.ipynb` | dynamic-batch ONNX/TensorRT export, `detect.py` on `assets/photos` per backend | ~15 min | `detect/` (overlays, JSON, exports) |
 
 Each notebook: **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**. Notebooks 02–05 need the
 baseline run on Drive; notebook 05's comparison table also reads `runs/yolo11n_224/`.
