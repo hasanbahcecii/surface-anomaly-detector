@@ -26,24 +26,26 @@ Rules for every phase:
       planned fallback
 - [x] Latency table PyTorch vs ONNX vs TensorRT, with accuracy checked on the full test split (README)
 
-## v0.2.1 — Evaluation integrity (next, before v0.3)
+## v0.2.1 — Evaluation integrity (in progress, before v0.3)
 
-Patch names look like `<source photo>-<patch>` (e.g. `7050-1`, `7050-3`), and the split is random per patch. If
-that reading is right, neighbouring patches of the same photo sit in both train and test, and the test F1 is
-optimistic. Separately, part of the data gets the surface tag `unknown`, likely the deck patches, which the
-Kaggle mirror keeps in top-level `Cracked/` and `Non-cracked/` folders.
+Patch names are `<source photo>-<patch>` (e.g. `7050-1`, `7050-3`), and the split was random per patch. The
+check confirmed it: all 230 source photos have patches in train, val and test, so the test F1 is optimistic. The
+13,620 deck patches, which the Kaggle mirror keeps in top-level `Cracked/` and `Non-cracked/` folders, were tagged
+`unknown` (experiment 6).
 
 Order matters: renaming a surface group changes the seeded split, so fix the surface tags first and re-split once.
 
-- [ ] **Check** from `split_manifest.csv` on Drive (pandas, CPU): which source folders get `unknown`, and how many
-      (surface, photo ID) keys appear in more than one split
-- [ ] **Fix surface tags** in `prepare_data.py` so no patch is `unknown`
-- [ ] **Group split**: `--group-by-source` puts all patches of a (surface, photo ID) in one split, still stratified
-      by surface × label; the script asserts that no key is shared between splits
-- [ ] **Keep old results**: new data dir `data/processed_grouped`, new run `baseline_grouped`, new export dir;
+- [x] **Check** `split_manifest.csv` with `scripts/check_split.py` (CPU): all 230 photo keys are in more than one
+      split; `unknown` = the deck folders
+- [x] **Fix surface tags** in `prepare_data.py` so no patch is `unknown` (grouped mode only, so the old random
+      split still reproduces exactly)
+- [x] **Group split**: `--group-by-source` puts all patches of a (surface, photo ID) in one split, per surface, with
+      the crack ratio balanced (225 of 230 photos have both labels); the script asserts that no key is shared
+- [x] **Keep old results**: new data dir `data/processed_grouped`, new run `baseline_grouped`;
       `runs/baseline` stays untouched. The retrain notebook sets AdamW explicitly and asserts Ultralytics 8.4.210
-- [ ] **Log the environment**: every run saves `pip freeze` next to its metrics
-- [ ] Retrain the baseline overnight on Colab, re-run `tune_threshold.py` and `benchmark.py` (accuracy part)
+- [x] **Log the environment**: notebook 05 saves `pip freeze`, the manifest and the leakage report next to the run
+- [ ] Retrain the baseline overnight on Colab (notebook 05): evaluate, tune the threshold, error grids. Latency
+      does not depend on the split, so the v0.2 table stands; re-export ONNX from the new weights for v0.3
 - [ ] README reports both splits; the per-photo split becomes the headline
 - [x] yolo11n-cls side run (notebook 04). **Adoption rule**, decided on val, not test: val F1 at least
       0.01 above the baseline's, and batch-1 latency from `benchmark.py` within 20% on T4 and CPU. Result: val F1

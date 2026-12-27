@@ -20,9 +20,10 @@ Never paste the key into a cell or commit a `kaggle.json`; `.gitignore` excludes
 | `02_improve_recall_colab.ipynb` | v2 run: 256px + cracked oversampling, error grids | ~3 h | `runs/v2_256_os2/` |
 | `03_export_benchmark_colab.ipynb` | ONNX + TensorRT export, GPU and CPU benchmark | ~15 min | `export/` |
 | `04_yolo11n_colab.ipynb` | yolo11n-cls side run, re-scores the baseline in one session | ~2.5 h | `runs/yolo11n_224/` |
+| `05_grouped_split_colab.ipynb` | per-photo split + baseline retrain, logs `pip freeze` | ~2.5 h | `runs/baseline_grouped/` |
 
-Each notebook: **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**. Notebooks 02–04 need the
-baseline run on Drive.
+Each notebook: **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**. Notebooks 02–05 need the
+baseline run on Drive; notebook 05's comparison table also reads `runs/yolo11n_224/`.
 
 Drive layout after all runs:
 
@@ -33,6 +34,8 @@ MyDrive/surface-anomaly-detector/
                         threshold_curve.png, errors/ (written by notebook 02)
   runs/v2_256_os2/      weights/, test_metrics.json, threshold.json, threshold_curve.png, errors/
   runs/yolo11n_224/     same files + baseline_same_session/
+  runs/baseline_grouped/  same files + split_manifest.csv, leakage_report.json, pip_freeze.txt
+  leakage_report.json   check_split.py on the November manifest (experiment 6)
   export/               best.onnx, best.engine, bench_gpu.json, bench_cpu.json
 ```
 

@@ -26,7 +26,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import PurePosixPath
 
-STEM_RE = re.compile(r"^(?P<photo>.+?)-(?P<patch>\d+)$")
+STEM_RE = re.compile(r"^(?P<photo>[^-]+)-\d+(?:_\d+)?$")  # same rule as prepare_data.PHOTO_RE
 SPLITS = ("train", "val", "test")
 
 
@@ -118,7 +118,7 @@ def main() -> None:
         print("source folders tagged unknown:")
         for d, c in rep["unknown_source_dirs"].items():
             print(f"  {c:6d}  {d}")
-    print(f"stems matching <photo>-<patch>: {rep['stems_matching_photo_patch']}/{n}"
+    print(f"stems with a photo ID: {rep['stems_matching_photo_patch']}/{n}"
           + (f"  e.g. non-matching: {rep['stems_not_matching_examples'][:5]}" if rep["stems_not_matching_examples"] else ""))
     print(f"photo keys: {rep['photo_keys']}  (median {rep['patches_per_photo_median']} patches each)")
     print(f"photo keys in more than one split: {rep['photo_keys_in_more_than_one_split']}")

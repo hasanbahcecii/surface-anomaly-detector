@@ -54,6 +54,12 @@ The same baseline weights scored F1 0.8139 in November and 0.8172 in December, a
 threshold moved from 0.095 to 0.085 (experiment 5b). Model comparisons re-score the reference model in the same
 session, and every run logs `pip freeze`.
 
+### D12 — Headline metric from a per-photo split (2026-12-27)
+All 230 source photos had patches in train, val and test (experiment 6). The random split stays reproducible for
+comparing runs 1–5, but the README headline, thresholds and later models use `--group-by-source`. The split is
+by photo within each surface, not by label, because 225 photos have both labels. *Revisit if* a single test split
+of ~35 photos proves too noisy; then report a bootstrap interval over photos.
+
 ## Advisor log
 
 External models (e.g. Gemini) review plans and docs. Their suggestions are checked against the repo before use.
@@ -63,7 +69,7 @@ External models (e.g. Gemini) review plans and docs. Their suggestions are check
 | 2026-12-27 | Gemini | docs review | — | free API returned 503 / timeouts; fell back to a Sonnet subagent |
 | 2026-12-27 | Sonnet subagent | notebook 01 resume steps differ from 02/04 | yes | confirmed in notebook 01 cells 10–11 |
 | 2026-12-27 | Sonnet subagent | v0.2.1 re-split must use new run names and keep the old results | yes | notebook 01 overwrites `runs/baseline` |
-| 2026-12-27 | Sonnet subagent | fix `unknown` surface before re-splitting | yes | renaming a surface group changes the seeded split; that `unknown` = decks is still to verify |
+| 2026-12-27 | Sonnet subagent | fix `unknown` surface before re-splitting | yes | renaming a surface group changes the seeded split; `unknown` = decks confirmed: 13,620 patches, the SDNET2018 deck count (experiment 6) |
 | 2026-12-27 | Sonnet subagent | numeric adoption rule, decide on val, measure latency | yes | "clearly higher" was not checkable |
 | 2026-12-27 | Sonnet subagent | "a quarter of cracked patches score very low" is false | yes | 10.5% score < 0.1 (notebook 02 cell 4) |
 | 2026-12-27 | Sonnet subagent | error grids are from v2, ceiling claim unmeasured | yes | grids relabelled, claim softened to a hypothesis |

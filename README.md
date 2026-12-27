@@ -11,8 +11,9 @@ inference, and (next) run as a sliding window over large surface photos to show 
 | **Latency**, ONNX Runtime on 2 CPU cores | 4.8 ms per patch |
 | Training | 30 epochs, ~2 h on a free Colab T4 |
 
-> **Status:** v0.1 (dataset + baseline) and v0.2 (ONNX / TensorRT) are done. Next is v0.2.1, which checks the
-> split for source-photo leakage, then v0.3, the sliding-window CLI. See [ROADMAP.md](ROADMAP.md).
+> **Status:** v0.1 (dataset + baseline) and v0.2 (ONNX / TensorRT) are done. **The F1 above is optimistic:**
+> the random split puts patches of every source photo in train and test (v0.2.1 check). A per-photo retrain
+> (notebook 05) will replace the headline. Then v0.3, the sliding-window CLI. See [ROADMAP.md](ROADMAP.md).
 
 ## Why this is harder than it looks
 
@@ -37,6 +38,7 @@ All training and GPU work runs on Google Colab (free T4). To run a notebook:
 | [`02_improve_recall_colab`](notebooks/02_improve_recall_colab.ipynb) | 256px + oversampling experiment, error grids |
 | [`03_export_benchmark_colab`](notebooks/03_export_benchmark_colab.ipynb) | ONNX / TensorRT export and latency benchmark |
 | [`04_yolo11n_colab`](notebooks/04_yolo11n_colab.ipynb) | YOLO11n backbone comparison |
+| [`05_grouped_split_colab`](notebooks/05_grouped_split_colab.ipynb) | baseline retrained on a per-photo split |
 
 Step-by-step instructions, Drive layout and troubleshooting: [docs/REPRODUCE.md](docs/REPRODUCE.md).
 
@@ -120,10 +122,11 @@ image loading and preprocessing. Accuracy is re-measured on the full test split 
 
 ## Limitations
 
-- **Possible source-photo leakage.** Patch names suggest several patches per source photo, and the split is
-  random per patch, so the test F1 may be optimistic. This is the next check (ROADMAP v0.2.1).
-- **Surface tags.** Some patches (likely the bridge decks) are tagged `unknown`, so per-surface results are not
-  reported yet. Also fixed in v0.2.1.
+- **Source-photo leakage (confirmed).** SDNET2018 has 230 source photos, and the random split puts patches of
+  all 230 in train, val and test. Every number above comes from photos the model trained on. Notebook 05 retrains
+  on a per-photo split ([experiment 6](docs/EXPERIMENTS.md#6-source-photo-leakage-check-scriptscheck_splitpy)).
+- **Surface tags.** In the random split the 13,620 deck patches are tagged `unknown`, so per-surface results are
+  not reported. The per-photo split tags them `deck`.
 - **Scale.** The model only knows SDNET's camera distance; photos taken much closer or farther need resizing.
 - **Latency is from a T4**, not a Jetson. The numbers show relative gains, not absolute edge latency.
 

@@ -12,6 +12,8 @@ outputs live on Google Drive under `MyDrive/surface-anomaly-detector/runs/<name>
 | 4 | 2026-12-27 | export + benchmark | ONNX FP32, TensorRT FP16 | 0.8172 / 0.8167 | — | — | adopted for v0.3 |
 | 5 | 2026-12-27 | `yolo11n_224` | yolo11n-cls backbone | 0.809 | 0.884 / 0.747 | 1,040 | rejected |
 | 5b | 2026-12-27 | `baseline` re-scored | same weights, today's Colab | 0.817 | 0.901 / 0.747 | 1,033 | — |
+| 6 | 2026-12-27 | leakage check | none (manifest analysis) | — | — | — | all 230 photos in every split |
+| 7 | — | `baseline_grouped` | per-photo split (notebook 05) | pending | | | |
 
 ## 1. Baseline — `baseline` (notebook 01)
 
@@ -93,3 +95,29 @@ Same weights, same code, same commands, same seeded split (`prepare_data.py` sor
   November. Not verifiable now. Two consequences: (1) every run logs `pip freeze` from v0.2.1; (2) a threshold
   is tied to the environment it was tuned in, so the v0.3 release ships the threshold together with the
   environment it was tuned in and compares models only within one session.
+
+## 6. Source-photo leakage check (`scripts/check_split.py`)
+
+Run on the November `split_manifest.csv` (random split, seed 42):
+
+- 56,092 patches; 56,042 stems read as `<photo>-<patch>`. The other 50 look like `027-1_2` (same photo `027`);
+  the photo-ID rule now accepts them.
+- **230 (surface, photo) keys**: 104 pavement, 72 wall, 54 deck, median 252 patches per photo. This matches the
+  230 photos (54 decks, 72 walls, 104 pavements) that SDNET2018 was cut from.
+- **All 230 photos have patches in more than one split.** 100% of val (8,407) and test (8,406) patches share a
+  photo with train (the 7 patches named like `027-1_2` were not counted).
+- 225 of 230 photos contribute both cracked and uncracked patches, so a per-photo split cannot split by label;
+  it stratifies by surface and balances the crack ratio instead.
+- `unknown` = the Kaggle mirror's top-level `Cracked/` (2,025) and `Non-cracked/` (11,595) folders: 13,620
+  patches, the SDNET2018 deck count. The per-photo split tags them `deck`.
+
+Consequence: every test number so far (runs 1–5) measures patches from photos seen in training. Neighbouring
+patches share lighting, texture and often the same crack, so these scores are likely optimistic. Model comparisons
+among runs 1–5 are still fair (same split), but the headline needs the per-photo split (run 7, D12).
+
+## 7. Baseline on a per-photo split — `baseline_grouped` (notebook 05)
+
+`prepare_data.py --group-by-source`: per surface, whole photos are assigned to train/val/test; out of 2,000 seeded
+shuffles the one closest to 70/15/15 patches and to the surface's crack ratio is kept, and the script asserts that
+no photo is in two splits. Expect about 32–35 test photos, so the test F1 will be noisier than before. Results
+pending.
